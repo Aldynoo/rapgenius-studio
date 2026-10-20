@@ -39,3 +39,7 @@ yarn-error.log*
 # typescript
 *.tsbuildinfo
 next-env.d.ts
+
+# Local testing artifacts
+screenshot_*.webp
+VERIFICATION_REPORT.md

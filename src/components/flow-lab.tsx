@@ -2,14 +2,15 @@
 
 import { useState, useTransition } from "react";
 import { BarTable } from "@/components/bar-table";
+import { BeatMetronome } from "@/components/beat-metronome";
 import { LyricsPanel } from "@/components/lyrics-panel";
 import { SchemePanels } from "@/components/scheme-panels";
 import { YoutubePlayer } from "@/components/youtube-player";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { barsToCsv, downloadCsv } from "@/lib/csv";
 import type { AnalyzeResult } from "@/lib/types";
+import { cn } from "@/lib/utils";
 import { Download, Loader2, Sparkles, Wand2 } from "lucide-react";
 
 export function FlowLab() {
@@ -20,6 +21,7 @@ export function FlowLab() {
   const [showManual, setShowManual] = useState(false);
   const [result, setResult] = useState<AnalyzeResult | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [view, setView] = useState<"grid" | "lyrics">("grid");
   const [pending, startTransition] = useTransition();
 
   function runAnalyze(payload: Record<string, unknown>) {
@@ -43,6 +45,7 @@ export function FlowLab() {
         setArtist(data.artist || "");
         setTitle(data.title || "");
         setManualLyrics(data.lyrics || "");
+        setView("grid");
       } catch {
         setError("Network error — try again.");
       }
@@ -191,22 +194,57 @@ export function FlowLab() {
             </Button>
           </div>
 
-          <YoutubePlayer videoId={result.videoId} />
+          {result.isDemo || !result.videoId ? (
+            <BeatMetronome />
+          ) : (
+            <YoutubePlayer videoId={result.videoId} />
+          )}
 
           <SchemePanels result={result} />
 
-          <Tabs defaultValue="grid" className="w-full">
-            <TabsList className="bg-[var(--sheet)]">
-              <TabsTrigger value="grid">Beat grid</TabsTrigger>
-              <TabsTrigger value="lyrics">Lyrics + breath</TabsTrigger>
-            </TabsList>
-            <TabsContent value="grid" className="mt-4">
+          <div className="w-full space-y-4">
+            <div
+              role="tablist"
+              aria-label="Results view"
+              className="inline-flex rounded-lg border border-[var(--ink-line)] bg-[var(--sheet)] p-1"
+            >
+              <button
+                type="button"
+                role="tab"
+                aria-selected={view === "grid"}
+                className={cn(
+                  "rounded-md px-4 py-2 text-sm font-medium transition-colors",
+                  view === "grid"
+                    ? "bg-[var(--accent-ink)] text-white"
+                    : "text-[var(--ink-muted)] hover:text-[var(--ink)]",
+                )}
+                onClick={() => setView("grid")}
+              >
+                Beat grid
+              </button>
+              <button
+                type="button"
+                role="tab"
+                aria-selected={view === "lyrics"}
+                className={cn(
+                  "rounded-md px-4 py-2 text-sm font-medium transition-colors",
+                  view === "lyrics"
+                    ? "bg-[var(--accent-ink)] text-white"
+                    : "text-[var(--ink-muted)] hover:text-[var(--ink)]",
+                )}
+                onClick={() => setView("lyrics")}
+              >
+                Lyrics + breath
+              </button>
+            </div>
+            {view === "grid" ? (
               <BarTable bars={result.bars} />
-            </TabsContent>
-            <TabsContent value="lyrics" className="mt-4 rounded-xl border border-[var(--ink-line)] bg-[var(--sheet)] p-4 sm:p-6">
-              <LyricsPanel bars={result.bars} />
-            </TabsContent>
-          </Tabs>
+            ) : (
+              <div className="rounded-xl border border-[var(--ink-line)] bg-[var(--sheet)] p-4 sm:p-6">
+                <LyricsPanel bars={result.bars} />
+              </div>
+            )}
+          </div>
         </div>
       )}
 

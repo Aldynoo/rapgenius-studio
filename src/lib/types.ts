@@ -24,12 +24,15 @@ export type BarRow = {
 };
 
 export type AnalyzeResult = {
+  /** YouTube id when available; empty string for offline demo */
   videoId: string;
   videoTitle: string;
   artist: string;
   title: string;
   lyrics: string;
   lyricsSource: string;
+  /** True when using built-in practice lyrics (no YouTube embed) */
+  isDemo?: boolean;
   bars: BarRow[];
   rhymeScheme: string;
   flowSummary: FlowSummary;

@@ -123,12 +123,13 @@ export function analyzeDemo(): AnalyzeResult {
   const { bars, rhymeScheme } = lyricsToBars(DEMO_LYRICS);
   const flowSummary = buildFlowSummary(bars);
   return {
-    videoId: "dQw4w9WgXcQ",
+    videoId: "",
     videoTitle: "Demo Groove — FlowBar Practice Track",
     artist: "FlowBar",
     title: "Practice Groove",
     lyrics: DEMO_LYRICS,
     lyricsSource: "demo",
+    isDemo: true,
     bars,
     rhymeScheme,
     flowSummary,

@@ -206,17 +206,18 @@ export function FlowLab() {
             <div
               role="tablist"
               aria-label="Results view"
-              className="inline-flex rounded-lg border border-[var(--ink-line)] bg-[var(--sheet)] p-1"
+              className="flex flex-wrap gap-2"
             >
               <button
                 type="button"
+                id="view-grid"
                 role="tab"
                 aria-selected={view === "grid"}
                 className={cn(
-                  "rounded-md px-4 py-2 text-sm font-medium transition-colors",
+                  "min-h-11 min-w-[9rem] rounded-lg border px-5 py-2.5 text-sm font-semibold transition-colors",
                   view === "grid"
-                    ? "bg-[var(--accent-ink)] text-white"
-                    : "text-[var(--ink-muted)] hover:text-[var(--ink)]",
+                    ? "border-[var(--accent-ink)] bg-[var(--accent-ink)] text-white"
+                    : "border-[var(--ink-line)] bg-[var(--sheet)] text-[var(--ink)] hover:border-[var(--accent-ink)]",
                 )}
                 onClick={() => setView("grid")}
               >
@@ -224,13 +225,14 @@ export function FlowLab() {
               </button>
               <button
                 type="button"
+                id="view-lyrics"
                 role="tab"
                 aria-selected={view === "lyrics"}
                 className={cn(
-                  "rounded-md px-4 py-2 text-sm font-medium transition-colors",
+                  "min-h-11 min-w-[9rem] rounded-lg border px-5 py-2.5 text-sm font-semibold transition-colors",
                   view === "lyrics"
-                    ? "bg-[var(--accent-ink)] text-white"
-                    : "text-[var(--ink-muted)] hover:text-[var(--ink)]",
+                    ? "border-[var(--accent-ink)] bg-[var(--accent-ink)] text-white"
+                    : "border-[var(--ink-line)] bg-[var(--sheet)] text-[var(--ink)] hover:border-[var(--accent-ink)]",
                 )}
                 onClick={() => setView("lyrics")}
               >
@@ -238,9 +240,14 @@ export function FlowLab() {
               </button>
             </div>
             {view === "grid" ? (
-              <BarTable bars={result.bars} />
+              <div id="panel-grid">
+                <BarTable bars={result.bars} />
+              </div>
             ) : (
-              <div className="rounded-xl border border-[var(--ink-line)] bg-[var(--sheet)] p-4 sm:p-6">
+              <div
+                id="panel-lyrics"
+                className="rounded-xl border border-[var(--ink-line)] bg-[var(--sheet)] p-4 sm:p-6"
+              >
                 <LyricsPanel bars={result.bars} />
               </div>
             )}

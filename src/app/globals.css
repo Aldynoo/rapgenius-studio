@@ -1,0 +1,251 @@
+@import "tailwindcss";
+@import "tw-animate-css";
+@import "shadcn/tailwind.css";
+
+@custom-variant dark (&:is(.dark *));
+
+@theme inline {
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --font-sans: var(--font-body), ui-sans-serif, system-ui, sans-serif;
+  --font-mono: var(--font-mono), ui-monospace, monospace;
+  --font-heading: var(--font-display), ui-sans-serif, system-ui, sans-serif;
+  --color-sidebar-ring: var(--sidebar-ring);
+  --color-sidebar-border: var(--sidebar-border);
+  --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
+  --color-sidebar-accent: var(--sidebar-accent);
+  --color-sidebar-primary-foreground: var(--sidebar-primary-foreground);
+  --color-sidebar-primary: var(--sidebar-primary);
+  --color-sidebar-foreground: var(--sidebar-foreground);
+  --color-sidebar: var(--sidebar);
+  --color-chart-5: var(--chart-5);
+  --color-chart-4: var(--chart-4);
+  --color-chart-3: var(--chart-3);
+  --color-chart-2: var(--chart-2);
+  --color-chart-1: var(--chart-1);
+  --color-ring: var(--ring);
+  --color-input: var(--input);
+  --color-border: var(--border);
+  --color-destructive: var(--destructive);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-accent: var(--accent);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-muted: var(--muted);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-secondary: var(--secondary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-primary: var(--primary);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-popover: var(--popover);
+  --color-card-foreground: var(--card-foreground);
+  --color-card: var(--card);
+  --radius-sm: calc(var(--radius) * 0.6);
+  --radius-md: calc(var(--radius) * 0.8);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) * 1.4);
+  --radius-2xl: calc(var(--radius) * 1.8);
+  --radius-3xl: calc(var(--radius) * 2.2);
+  --radius-4xl: calc(var(--radius) * 2.6);
+}
+
+:root {
+  /* Studio paper — soft sage mist, ink, teal accent (not purple / not cream-terracotta) */
+  --ink: #14221f;
+  --ink-muted: #5a6b66;
+  --ink-line: #c5d4ce;
+  --sheet: #f4faf7;
+  --sheet-head: #e4f0ea;
+  --sheet-hover: #ebf5f0;
+  --breath: #3dcc7a;
+  --breath-deep: #1fa85a;
+  --breath-ink: #0d5c32;
+  --accent-ink: #0f6e6a;
+  --accent-soft: #d4f0ee;
+
+  --background: #e8f2ec;
+  --foreground: #14221f;
+  --card: #f4faf7;
+  --card-foreground: #14221f;
+  --popover: #f4faf7;
+  --popover-foreground: #14221f;
+  --primary: #0f6e6a;
+  --primary-foreground: #f4faf7;
+  --secondary: #dce8e2;
+  --secondary-foreground: #14221f;
+  --muted: #dce8e2;
+  --muted-foreground: #5a6b66;
+  --accent: #d4f0ee;
+  --accent-foreground: #0f6e6a;
+  --destructive: oklch(0.577 0.245 27.325);
+  --border: #c5d4ce;
+  --input: #c5d4ce;
+  --ring: #0f6e6a;
+  --chart-1: #0f6e6a;
+  --chart-2: #1fa85a;
+  --chart-3: #5a6b66;
+  --chart-4: #3dcc7a;
+  --chart-5: #14221f;
+  --radius: 0.625rem;
+  --sidebar: #f4faf7;
+  --sidebar-foreground: #14221f;
+  --sidebar-primary: #0f6e6a;
+  --sidebar-primary-foreground: #f4faf7;
+  --sidebar-accent: #dce8e2;
+  --sidebar-accent-foreground: #14221f;
+  --sidebar-border: #c5d4ce;
+  --sidebar-ring: #0f6e6a;
+}
+
+@layer base {
+  * {
+    @apply border-border outline-ring/50;
+  }
+  body {
+    @apply text-foreground;
+    font-family: var(--font-body), ui-sans-serif, system-ui, sans-serif;
+    background:
+      radial-gradient(1200px 600px at 10% -10%, #c8e8d8 0%, transparent 55%),
+      radial-gradient(900px 500px at 100% 0%, #b8ddd8 0%, transparent 50%),
+      linear-gradient(165deg, #e8f2ec 0%, #d5e8df 45%, #eaf4ef 100%);
+    background-attachment: fixed;
+    min-height: 100vh;
+  }
+  html {
+    @apply font-sans;
+  }
+  code {
+    font-family: var(--font-mono), ui-monospace, monospace;
+    font-size: 0.9em;
+  }
+}
+
+/* Hero */
+.hero {
+  background:
+    linear-gradient(135deg, rgba(244, 250, 247, 0.92) 0%, rgba(212, 240, 238, 0.75) 100%),
+    repeating-linear-gradient(
+      -12deg,
+      transparent,
+      transparent 11px,
+      rgba(15, 110, 106, 0.04) 11px,
+      rgba(15, 110, 106, 0.04) 12px
+    );
+  border: 1px solid var(--ink-line);
+  animation: hero-in 0.7s ease-out both;
+}
+
+.hero-glow {
+  position: absolute;
+  inset: -20% 40% auto -10%;
+  height: 80%;
+  background: radial-gradient(circle, rgba(61, 204, 122, 0.28), transparent 70%);
+  animation: pulse-glow 5s ease-in-out infinite;
+  pointer-events: none;
+}
+
+.hero-wave {
+  position: absolute;
+  right: -4%;
+  bottom: -18%;
+  width: min(48vw, 420px);
+  height: 70%;
+  background:
+    radial-gradient(ellipse at center, rgba(15, 110, 106, 0.18), transparent 65%),
+    repeating-radial-gradient(
+      circle at 60% 40%,
+      transparent 0 10px,
+      rgba(20, 34, 31, 0.05) 10px 12px
+    );
+  border-radius: 50%;
+  animation: float-wave 8s ease-in-out infinite;
+  pointer-events: none;
+}
+
+@keyframes hero-in {
+  from {
+    opacity: 0;
+    transform: translateY(12px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes pulse-glow {
+  0%,
+  100% {
+    opacity: 0.7;
+    transform: scale(1);
+  }
+  50% {
+    opacity: 1;
+    transform: scale(1.08);
+  }
+}
+
+@keyframes float-wave {
+  0%,
+  100% {
+    transform: translateY(0) rotate(0deg);
+  }
+  50% {
+    transform: translateY(-10px) rotate(3deg);
+  }
+}
+
+.breath-cell {
+  background: linear-gradient(
+    180deg,
+    rgba(61, 204, 122, 0.28) 0%,
+    rgba(31, 168, 90, 0.18) 100%
+  );
+  box-shadow: inset 0 0 0 1px rgba(13, 92, 50, 0.12);
+  animation: breath-pulse 2.8s ease-in-out infinite;
+}
+
+.breath-inline {
+  background: rgba(61, 204, 122, 0.35);
+  color: var(--breath-ink);
+}
+
+@keyframes breath-pulse {
+  0%,
+  100% {
+    background-color: rgba(61, 204, 122, 0.22);
+  }
+  50% {
+    background-color: rgba(61, 204, 122, 0.38);
+  }
+}
+
+.scheme-card {
+  border-radius: 0.9rem;
+  border: 1px solid var(--ink-line);
+  background: var(--sheet);
+  padding: 1.1rem 1.2rem;
+  animation: hero-in 0.55s ease-out both;
+}
+
+.scheme-card:nth-child(2) {
+  animation-delay: 0.08s;
+}
+.scheme-card:nth-child(3) {
+  animation-delay: 0.16s;
+}
+
+.scheme-title {
+  font-family: var(--font-display), ui-sans-serif, system-ui, sans-serif;
+  font-size: 1.05rem;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  color: var(--ink);
+}
+
+.player-frame iframe {
+  display: block;
+}
+
+.animate-in {
+  animation: hero-in 0.5s ease-out both;
+}

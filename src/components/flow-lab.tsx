@@ -8,8 +8,9 @@ import { YoutubePlayer } from "@/components/youtube-player";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { barsToCsv, downloadCsv } from "@/lib/csv";
 import type { AnalyzeResult } from "@/lib/types";
-import { Loader2, Sparkles, Wand2 } from "lucide-react";
+import { Download, Loader2, Sparkles, Wand2 } from "lucide-react";
 
 export function FlowLab() {
   const [url, setUrl] = useState("");
@@ -172,6 +173,22 @@ export function FlowLab() {
                 video “{result.videoTitle}”
               </p>
             </div>
+            <Button
+              type="button"
+              variant="outline"
+              className="gap-2"
+              onClick={() =>
+                downloadCsv(
+                  `${result.artist}-${result.title}-flowbar.csv`
+                    .replace(/[^\w.-]+/g, "_")
+                    .toLowerCase(),
+                  barsToCsv(result.bars),
+                )
+              }
+            >
+              <Download className="size-4" />
+              Export CSV
+            </Button>
           </div>
 
           <YoutubePlayer videoId={result.videoId} />

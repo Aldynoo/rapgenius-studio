@@ -37,6 +37,16 @@ function normalizeLyrics(raw: string): string {
     .join("\n");
 }
 
+/** Reject stub / placeholder entries (LRCLIB sometimes returns "probe"). */
+function isUsableLyrics(raw: string): boolean {
+  const text = normalizeLyrics(raw);
+  if (text.length < 40) return false;
+  const lines = text.split("\n").filter(Boolean);
+  if (lines.length < 4) return false;
+  if (/^(probe|test|n\/a|instrumental)$/i.test(text.trim())) return false;
+  return true;
+}
+
 async function searchLrcLib(
   artist: string,
   title: string,
@@ -47,12 +57,16 @@ async function searchLrcLib(
   });
   if (!res.ok) return null;
   const results = (await res.json()) as LrcLibTrack[];
-  const hit = results.find(
-    (t) => !t.instrumental && (t.plainLyrics || t.syncedLyrics),
-  );
+  const hit = results.find((t) => {
+    if (t.instrumental) return false;
+    const raw =
+      t.plainLyrics || (t.syncedLyrics ? stripSynced(t.syncedLyrics) : "");
+    return raw && isUsableLyrics(raw);
+  });
   if (!hit) return null;
-  const raw = hit.plainLyrics || (hit.syncedLyrics ? stripSynced(hit.syncedLyrics) : "");
-  if (!raw.trim()) return null;
+  const raw =
+    hit.plainLyrics || (hit.syncedLyrics ? stripSynced(hit.syncedLyrics) : "");
+  if (!raw?.trim() || !isUsableLyrics(raw)) return null;
   return {
     lyrics: normalizeLyrics(raw),
     source: "LRCLIB",
@@ -75,8 +89,9 @@ async function getLrcLibExact(
   if (!res.ok) return null;
   const hit = (await res.json()) as LrcLibTrack;
   if (hit.instrumental) return null;
-  const raw = hit.plainLyrics || (hit.syncedLyrics ? stripSynced(hit.syncedLyrics) : "");
-  if (!raw?.trim()) return null;
+  const raw =
+    hit.plainLyrics || (hit.syncedLyrics ? stripSynced(hit.syncedLyrics) : "");
+  if (!raw?.trim() || !isUsableLyrics(raw)) return null;
   return {
     lyrics: normalizeLyrics(raw),
     source: "LRCLIB",

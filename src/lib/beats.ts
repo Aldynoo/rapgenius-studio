@@ -159,8 +159,28 @@ function makeBeat(
   const syl = syllables ?? words.reduce((s, w) => s + countSyllables(w), 0);
   const slots = slotsForSyllables(syl);
   const breath = breathFromSlots(slots, isBreath || syl === 0);
+  const weak = new Set([
+    "a",
+    "an",
+    "the",
+    "to",
+    "of",
+    "in",
+    "on",
+    "my",
+    "i",
+    "i'm",
+    "im",
+  ]);
+  const strongCandidate =
+    words.find((w) => {
+      const bare = cleanWord(w);
+      return bare && !weak.has(bare);
+    }) || words[0];
   const strongWords =
-    !isBreath && words.length > 0 ? [cleanWord(words[0])].filter(Boolean) : [];
+    !isBreath && strongCandidate
+      ? [cleanWord(strongCandidate)].filter(Boolean)
+      : [];
   return {
     label: subdivisionLabel(syl),
     words,

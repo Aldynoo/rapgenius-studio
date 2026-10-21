@@ -20,7 +20,7 @@ export function BarTable({ bars, phase, playing }: Props) {
   const activeRef = useRef<HTMLTableRowElement | null>(null);
 
   useEffect(() => {
-    if (playing && phase && activeRef.current) {
+    if (playing && phase && phase.barIndex >= 0 && activeRef.current) {
       activeRef.current.scrollIntoView({ block: "nearest", behavior: "smooth" });
     }
   }, [phase?.barIndex, playing, phase]);
@@ -56,14 +56,15 @@ export function BarTable({ bars, phase, playing }: Props) {
           </thead>
           <tbody>
             {visible.map((bar) => {
-              const isActive = playing && phase?.barIndex === bar.index;
+              const isActive =
+                playing && phase != null && phase.barIndex === bar.index;
               return (
                 <tr
                   key={bar.index}
                   ref={isActive ? activeRef : undefined}
                   className={cn(
                     "border-t border-[var(--ink-line)]",
-                    isActive && "ring-2 ring-inset ring-[var(--pulse-line)]",
+                    isActive && "bg-[var(--pulse)]/30",
                   )}
                 >
                   <td className="sticky left-0 z-10 bg-[var(--sheet)] px-3 py-2.5 align-top text-xs text-[var(--ink-muted)]">
@@ -80,19 +81,38 @@ export function BarTable({ bars, phase, playing }: Props) {
                           !beat.isBreath &&
                             beat.hasBreathRoom &&
                             "breath-partial",
-                          beatActive && "beat-flash",
+                          beatActive && "beat-flash ring-2 ring-inset ring-[var(--pulse-line)]",
                         )}
                       >
-                        <p className="mb-1 text-[11px] font-semibold uppercase tracking-wide text-[var(--ink-muted)]">
-                          {beat.label}
-                        </p>
+                        <div className="mb-1 flex flex-wrap items-center gap-1">
+                          <span
+                            className={cn(
+                              "rounded px-1.5 py-0.5 text-[11px] font-bold",
+                              beatActive
+                                ? "bg-[var(--pulse-ink)] text-[var(--pulse)]"
+                                : "bg-[var(--ink)]/8 text-[var(--ink-muted)]",
+                            )}
+                          >
+                            {beat.label}
+                          </span>
+                          {beatActive && phase && (
+                            <span className="slot-chip slot-now">
+                              {phase.subdiv === "&" ? "and" : phase.subdiv}
+                            </span>
+                          )}
+                        </div>
                         {beat.isBreath ? (
                           <p className="text-sm font-semibold text-[var(--breath-ink)]">
                             {beat.breathLabel || "breath"}
                           </p>
                         ) : (
                           <>
-                            <p className="text-[15px] leading-snug text-[var(--ink)]">
+                            <p
+                              className={cn(
+                                "text-[15px] leading-snug text-[var(--ink)]",
+                                beatActive && "font-semibold",
+                              )}
+                            >
                               {beat.words.map((w, wi) => {
                                 const bare = cleanWord(w);
                                 const letter = bar.rhymeWordLetters[bare];
@@ -134,9 +154,8 @@ export function BarTable({ bars, phase, playing }: Props) {
           </tbody>
         </table>
         <div className="border-t border-[var(--ink-line)] bg-[var(--sheet-head)] px-3 py-2 text-xs text-[var(--ink-muted)]">
-          Timing: <strong>1</strong> · <strong>1 and</strong> ·{" "}
-          <strong>1 and a</strong> · <strong>1 e and a</strong>. Bold = strong
-          hit. Sky = breath. Yellow = playing now. Colored words rhyme.
+          Yellow cell = the beat playing now. The little chip (1 / e / and / a)
+          is the exact slice. Bold words are strong hits.
         </div>
       </div>
       {!playing && bars.length > PREVIEW && (

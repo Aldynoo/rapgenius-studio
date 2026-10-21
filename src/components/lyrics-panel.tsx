@@ -16,7 +16,7 @@ export function LyricsPanel({ bars, phase, playing }: Props) {
   const activeRef = useRef<HTMLLIElement | null>(null);
 
   useEffect(() => {
-    if (playing && phase && activeRef.current) {
+    if (playing && phase && phase.barIndex >= 0 && activeRef.current) {
       activeRef.current.scrollIntoView({ block: "nearest", behavior: "smooth" });
     }
   }, [phase?.barIndex, playing, phase]);
@@ -32,14 +32,13 @@ export function LyricsPanel({ bars, phase, playing }: Props) {
   return (
     <div className="space-y-4">
       <p className="text-sm text-[var(--ink-muted)]">
-        Same color = those words rhyme.{" "}
-        <strong className="text-[var(--ink)]">Bold</strong> = strong beat. Sky
-        text = breath. Yellow row = now.
+        Yellow row = current line. Yellow words = the beat playing right now.
+        Colored endings rhyme.
       </p>
       <ol className="space-y-2">
         {bars.map((bar) => {
-          const isActive = playing && phase?.barIndex === bar.index;
-          const words = bar.line.split(/(\s+)/);
+          const isActive =
+            playing && phase != null && phase.barIndex === bar.index;
           return (
             <li
               key={bar.index}
@@ -57,45 +56,58 @@ export function LyricsPanel({ bars, phase, playing }: Props) {
                 </span>
                 <div className="min-w-0 flex-1">
                   <p className="text-[15px] leading-relaxed text-[var(--ink)]">
-                    {words.map((part, i) => {
-                      if (/^\s+$/.test(part) || !part) {
-                        return <span key={i}>{part}</span>;
-                      }
-                      const bare = cleanWord(part);
-                      const letter = bar.rhymeWordLetters[bare];
-                      const strong = bar.strongWords.includes(bare);
-                      return (
-                        <span
-                          key={i}
-                          className={cn(
-                            "rounded px-0.5",
-                            strong && "font-bold",
-                          )}
-                          style={letter ? rhymeSoftStyle(letter) : undefined}
-                        >
-                          {part}
-                        </span>
-                      );
-                    })}
-                  </p>
-                  <div className="mt-1.5 flex flex-wrap gap-1">
                     {bar.beats.map((beat, bi) => {
-                      if (!beat.isBreath && !beat.hasBreathRoom) return null;
-                      const beatActive = isActive && phase?.beat === bi + 1;
+                      const beatOn = isActive && phase?.beat === bi + 1;
+                      if (beat.isBreath) {
+                        return (
+                          <span
+                            key={bi}
+                            className={cn(
+                              "mx-0.5 inline-block rounded px-1 text-xs font-semibold text-[var(--breath-ink)]",
+                              beatOn ? "beat-flash" : "bg-[var(--breath-soft)]",
+                            )}
+                          >
+                            [breath]
+                          </span>
+                        );
+                      }
                       return (
                         <span
                           key={bi}
                           className={cn(
-                            "rounded px-1.5 py-0.5 text-[11px] font-medium text-[var(--breath-ink)]",
-                            "bg-[var(--breath-soft)]",
-                            beatActive && "beat-flash",
+                            "rounded px-0.5",
+                            beatOn && "beat-flash font-semibold",
                           )}
                         >
-                          Beat {bi + 1}: {beat.breathLabel || "breath"}
+                          {bi > 0 ? " " : ""}
+                          {beat.words.map((w, wi) => {
+                            const bare = cleanWord(w);
+                            const letter = bar.rhymeWordLetters[bare];
+                            const strong = beat.strongWords.includes(bare);
+                            return (
+                              <span key={`${bi}-${wi}`}>
+                                {wi > 0 ? " " : ""}
+                                <span
+                                  className={cn(strong && "font-bold")}
+                                  style={
+                                    letter ? rhymeSoftStyle(letter) : undefined
+                                  }
+                                >
+                                  {w}
+                                </span>
+                              </span>
+                            );
+                          })}
                         </span>
                       );
                     })}
-                  </div>
+                  </p>
+                  {isActive && phase && (
+                    <p className="mt-1 text-xs font-semibold text-[var(--pulse-ink)]">
+                      Now: Beat {phase.beat} —{" "}
+                      {phase.subdiv === "&" ? "and" : phase.subdiv}
+                    </p>
+                  )}
                 </div>
               </div>
             </li>

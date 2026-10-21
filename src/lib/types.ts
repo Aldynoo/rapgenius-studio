@@ -78,9 +78,11 @@ export type FlowSummary = {
 };
 
 export type PlaybackPhase = {
+  /** Active lyric row, or -1 during intro / after song */
   barIndex: number;
   beat: number;
   slot: number;
   subdiv: SubdivName;
   barProgress: number;
+  songTime: number;
 };

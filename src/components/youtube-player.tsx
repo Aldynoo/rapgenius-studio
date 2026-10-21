@@ -10,6 +10,7 @@ type Props = {
   videoId: string;
   instanceKey?: string;
   videoTitle?: string;
+  firstLyricSec?: number | null;
   onTime?: (time: number, playing: boolean) => void;
 };
 
@@ -17,6 +18,7 @@ export function YoutubePlayer({
   videoId,
   instanceKey,
   videoTitle,
+  firstLyricSec,
   onTime,
 }: Props) {
   const playerRef = useRef<YouTubePlayer | null>(null);
@@ -85,6 +87,7 @@ export function YoutubePlayer({
         <ExternalSync
           watchUrl={watchUrl}
           videoTitle={videoTitle}
+          firstLyricSec={firstLyricSec}
           onTime={onTime}
           primary
         />

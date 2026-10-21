@@ -3,23 +3,21 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { ExternalLink, Pause, Play, RotateCcw, Square } from "lucide-react";
+import { formatTime } from "@/lib/sync";
 
 type Props = {
   watchUrl: string;
   videoTitle?: string;
-  /** Called with song-time seconds while external sync is running */
+  /** First lyric timestamp — used when user syncs on the vocals */
+  firstLyricSec?: number | null;
   onTime?: (time: number, playing: boolean) => void;
-  /** If true, show as primary (embed failed). If false, optional helper. */
   primary?: boolean;
 };
 
-/**
- * When YouTube blocks the embed, open the video in another tab/window
- * and sync FlowBar's beat grid from a local clock the user starts.
- */
 export function ExternalSync({
   watchUrl,
   videoTitle,
+  firstLyricSec = 0,
   onTime,
   primary = true,
 }: Props) {
@@ -30,7 +28,6 @@ export function ExternalSync({
   const timerRef = useRef<number | null>(null);
   const onTimeRef = useRef(onTime);
   onTimeRef.current = onTime;
-  const ytWindowRef = useRef<Window | null>(null);
 
   const clearTimer = useCallback(() => {
     if (timerRef.current != null) {
@@ -56,27 +53,20 @@ export function ExternalSync({
     return () => clearTimer();
   }, [playing, clearTimer]);
 
-  // When user comes back from the YouTube tab, remind them to sync
-  useEffect(() => {
-    const onVis = () => {
-      if (document.visibilityState === "visible" && opened && !playing) {
-        // no-op; UI already shows Sync button
-      }
-    };
-    document.addEventListener("visibilitychange", onVis);
-    return () => document.removeEventListener("visibilitychange", onVis);
-  }, [opened, playing]);
-
   useEffect(() => () => clearTimer(), [clearTimer]);
 
   const openYoutube = () => {
-    ytWindowRef.current = window.open(watchUrl, "_blank", "noopener,noreferrer");
+    window.open(watchUrl, "_blank", "noopener,noreferrer");
     setOpened(true);
   };
 
-  const play = () => {
+  const startAt = (songTime: number) => {
+    clearTimer();
+    offsetRef.current = Math.max(0, songTime);
     startWallRef.current = performance.now();
     setPlaying(true);
+    setOpened(true);
+    onTimeRef.current?.(offsetRef.current, true);
   };
 
   const pause = () => {
@@ -86,6 +76,11 @@ export function ExternalSync({
     onTimeRef.current?.(offsetRef.current, false);
   };
 
+  const play = () => {
+    startWallRef.current = performance.now();
+    setPlaying(true);
+  };
+
   const stop = () => {
     clearTimer();
     offsetRef.current = 0;
@@ -93,23 +88,9 @@ export function ExternalSync({
     onTimeRef.current?.(0, false);
   };
 
-  const restart = () => {
-    clearTimer();
-    offsetRef.current = 0;
-    startWallRef.current = performance.now();
-    setPlaying(true);
-    onTimeRef.current?.(0, true);
-  };
+  const restart = () => startAt(0);
 
-  /** Sync assuming YouTube is at 0:00 / song start right now */
-  const syncFromStart = () => {
-    clearTimer();
-    offsetRef.current = 0;
-    startWallRef.current = performance.now();
-    setPlaying(true);
-    setOpened(true);
-    onTimeRef.current?.(0, true);
-  };
+  const lyricAt = firstLyricSec && firstLyricSec > 0 ? firstLyricSec : 0;
 
   return (
     <div
@@ -120,12 +101,11 @@ export function ExternalSync({
       }
     >
       <p className="text-xs uppercase tracking-[0.14em] text-[var(--ink-muted)]">
-        {primary ? "Play in YouTube + sync here" : "Optional: other tab sync"}
+        Play in YouTube + sync here
       </p>
       <p className="mt-2 text-sm text-[var(--ink)]">
-        {primary
-          ? "This video will not embed here. Open it in YouTube, start the song, then hit Sync so the yellow beat follows."
-          : "Prefer listening in another tab? Open YouTube, then Sync when the track starts."}
+        Open the video in another tab, then sync so our yellow beat matches what
+        you hear.
       </p>
       {videoTitle ? (
         <p className="mt-1 text-xs text-[var(--ink-muted)]">{videoTitle}</p>
@@ -136,9 +116,18 @@ export function ExternalSync({
           <ExternalLink className="size-4" />
           Open on YouTube
         </Button>
-        <Button type="button" variant="outline" onClick={syncFromStart}>
-          Sync now (song at start)
+        <Button type="button" variant="outline" onClick={() => startAt(0)}>
+          Sync at 0:00 (video start)
         </Button>
+        {lyricAt > 1 && (
+          <Button
+            type="button"
+            variant="outline"
+            onClick={() => startAt(lyricAt)}
+          >
+            Sync at first lyric ({formatTime(lyricAt)})
+          </Button>
+        )}
       </div>
 
       <div className="mt-3 flex flex-wrap gap-2">
@@ -147,6 +136,7 @@ export function ExternalSync({
           variant="outline"
           className="gap-2"
           onClick={playing ? pause : play}
+          disabled={!opened && !playing && offsetRef.current === 0}
         >
           {playing ? <Pause className="size-4" /> : <Play className="size-4" />}
           {playing ? "Pause grid" : "Resume grid"}
@@ -162,16 +152,20 @@ export function ExternalSync({
           onClick={restart}
         >
           <RotateCcw className="size-4" />
-          Restart sync
+          Restart
         </Button>
       </div>
 
       <ol className="mt-4 list-decimal space-y-1 pl-5 text-xs text-[var(--ink-muted)]">
-        <li>Click Open on YouTube (new tab).</li>
-        <li>Press play on the video at the beginning (or seek to 0:00).</li>
+        <li>Open on YouTube.</li>
         <li>
-          Switch back here and click <strong>Sync now</strong> on the first beat
-          — the grid will track from there.
+          If you start from the beginning, click <strong>Sync at 0:00</strong>{" "}
+          when you press play.
+        </li>
+        <li>
+          If you jump to the vocals, seek YouTube to{" "}
+          <strong>{formatTime(lyricAt)}</strong> and click{" "}
+          <strong>Sync at first lyric</strong>.
         </li>
       </ol>
     </div>

@@ -272,6 +272,7 @@ export function FlowLab() {
               videoId={result.videoId}
               instanceKey={result.analyzeId}
               videoTitle={`${result.artist} – ${result.title}`}
+              firstLyricSec={result.timedLines?.[0]?.startSec ?? null}
               onTime={onTime}
             />
           )}
@@ -282,7 +283,16 @@ export function FlowLab() {
             bpm={bpm}
             hasSync={result.hasSync}
             barLabel={
-              phase ? `Bar ${phase.barIndex + 1}/${result.bars.length}` : undefined
+              phase && phase.barIndex >= 0
+                ? `Line ${phase.barIndex + 1}/${result.bars.length}`
+                : playing
+                  ? "Intro"
+                  : undefined
+            }
+            lyricPreview={
+              phase && phase.barIndex >= 0
+                ? result.bars[phase.barIndex]?.line
+                : undefined
             }
           />
 

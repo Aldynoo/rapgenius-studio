@@ -3,19 +3,21 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Pause, Play, RotateCcw, Square } from "lucide-react";
-import { cn } from "@/lib/utils";
 
 type Props = {
   bpm?: number;
+  /** Report song-time seconds so the grid can sync (demo has timed lines from 0). */
+  onTime?: (time: number, playing: boolean) => void;
 };
 
-export function BeatMetronome({ bpm = 86 }: Props) {
+export function BeatMetronome({ bpm = 86, onTime }: Props) {
   const [playing, setPlaying] = useState(false);
-  const [beat, setBeat] = useState(0);
-  const [bar, setBar] = useState(1);
   const audioCtxRef = useRef<AudioContext | null>(null);
   const timerRef = useRef<number | null>(null);
-  const beatRef = useRef(0);
+  const startWallRef = useRef(0);
+  const offsetRef = useRef(0);
+  const onTimeRef = useRef(onTime);
+  onTimeRef.current = onTime;
 
   const clearTimer = useCallback(() => {
     if (timerRef.current != null) {
@@ -33,7 +35,6 @@ export function BeatMetronome({ bpm = 86 }: Props) {
     if (!audioCtxRef.current) audioCtxRef.current = new Ctx();
     const ctx = audioCtxRef.current;
     if (ctx.state === "suspended") void ctx.resume();
-
     const osc = ctx.createOscillator();
     const gain = ctx.createGain();
     osc.type = "square";
@@ -47,102 +48,74 @@ export function BeatMetronome({ bpm = 86 }: Props) {
     osc.stop(ctx.currentTime + 0.08);
   }, []);
 
-  const advance = useCallback(() => {
-    const prev = beatRef.current;
-    const next = prev >= 4 ? 1 : prev + 1;
-    if (prev === 4) setBar((b) => b + 1);
-    if (prev === 0) setBar(1);
-    beatRef.current = next;
-    setBeat(next);
-    click(next === 1);
-  }, [click]);
+  const nowTime = useCallback(() => {
+    if (!playing) return offsetRef.current;
+    return offsetRef.current + (performance.now() - startWallRef.current) / 1000;
+  }, [playing]);
 
-  const stop = useCallback(() => {
-    clearTimer();
-    setPlaying(false);
-    beatRef.current = 0;
-    setBeat(0);
-    setBar(1);
-  }, [clearTimer]);
+  useEffect(() => {
+    if (!playing) return;
+    const beatDur = 60 / bpm;
+    let lastBeat = -1;
+    const tick = () => {
+      const t = offsetRef.current + (performance.now() - startWallRef.current) / 1000;
+      onTimeRef.current?.(t, true);
+      const beatIndex = Math.floor(t / beatDur);
+      if (beatIndex !== lastBeat) {
+        lastBeat = beatIndex;
+        click(beatIndex % 4 === 0);
+      }
+    };
+    tick();
+    timerRef.current = window.setInterval(tick, 40);
+    return () => clearTimer();
+  }, [playing, bpm, click, clearTimer]);
 
-  const startLoop = useCallback(() => {
-    clearTimer();
+  const play = () => {
+    startWallRef.current = performance.now();
     setPlaying(true);
-    advance();
-    timerRef.current = window.setInterval(advance, 60_000 / bpm);
-  }, [advance, bpm, clearTimer]);
-
-  const play = useCallback(() => startLoop(), [startLoop]);
-
-  const pause = useCallback(() => {
+  };
+  const pause = () => {
+    offsetRef.current = nowTime();
     clearTimer();
     setPlaying(false);
-  }, [clearTimer]);
-
-  const restart = useCallback(() => {
-    beatRef.current = 0;
-    setBeat(0);
-    setBar(1);
-    startLoop();
-  }, [startLoop]);
+    onTimeRef.current?.(offsetRef.current, false);
+  };
+  const stop = () => {
+    clearTimer();
+    offsetRef.current = 0;
+    setPlaying(false);
+    onTimeRef.current?.(0, false);
+  };
+  const restart = () => {
+    clearTimer();
+    offsetRef.current = 0;
+    startWallRef.current = performance.now();
+    setPlaying(true);
+    onTimeRef.current?.(0, true);
+  };
 
   useEffect(() => () => clearTimer(), [clearTimer]);
 
   return (
     <div className="space-y-3">
-      <div className="rounded-xl border border-[var(--ink-line)] bg-[var(--sheet)] p-5 sm:p-6">
-        <div className="flex flex-wrap items-baseline justify-between gap-2">
-          <div>
-            <p className="text-xs uppercase tracking-[0.14em] text-[var(--ink-muted)]">
-              Practice metronome
-            </p>
-            <p className="mt-1 text-sm text-[var(--ink-muted)]">
-              Demo mode — count 1-2-3-4 at {bpm} BPM. Paste a YouTube link for a
-              real track.
-            </p>
-          </div>
-          <p className="font-mono text-sm text-[var(--ink)]">
-            Bar {bar} · Beat {beat || "—"}
-          </p>
-        </div>
-        <div className="mt-5 grid grid-cols-4 gap-2 sm:gap-3">
-          {[1, 2, 3, 4].map((n) => (
-            <div
-              key={n}
-              className={cn(
-                "flex aspect-[4/3] items-center justify-center rounded-lg border text-2xl font-bold transition-all duration-100",
-                beat === n
-                  ? n === 1
-                    ? "scale-[1.03] border-[var(--breath-deep)] bg-[var(--breath)] text-[var(--breath-ink)] shadow-[0_0_0_3px_rgba(56,189,248,0.4)]"
-                    : "scale-[1.03] border-[var(--accent-ink)] bg-[var(--accent-soft)] text-[var(--accent-ink)]"
-                  : "border-[var(--ink-line)] bg-white text-[var(--ink-muted)]",
-              )}
-            >
-              {n}
-            </div>
-          ))}
-        </div>
+      <div className="rounded-xl border border-[var(--ink-line)] bg-[var(--sheet)] p-5">
+        <p className="text-xs uppercase tracking-[0.14em] text-[var(--ink-muted)]">
+          Practice metronome
+        </p>
+        <p className="mt-1 text-sm text-[var(--ink-muted)]">
+          Demo syncs the grid at {bpm} BPM. Paste a YouTube link for a real
+          embedded player with lyric timing.
+        </p>
       </div>
       <div className="flex flex-wrap gap-2">
-        <Button
-          type="button"
-          onClick={playing ? pause : play}
-          className="gap-2"
-        >
-          {playing ? <Pause className="size-4" /> : <Play className="size-4" />}
+        <Button type="button" onClick={playing ? pause : play} className="gap-2">
           {playing ? "Pause" : "Play"}
         </Button>
-        <Button type="button" variant="outline" onClick={stop} className="gap-2">
-          <Square className="size-4" />
+        <Button type="button" variant="outline" onClick={stop}>
           Stop
         </Button>
-        <Button
-          type="button"
-          variant="outline"
-          onClick={restart}
-          className="gap-2"
-        >
-          <RotateCcw className="size-4" />
+        <Button type="button" variant="outline" onClick={restart}>
           Restart
         </Button>
       </div>

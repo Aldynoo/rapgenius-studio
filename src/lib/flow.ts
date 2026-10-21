@@ -107,10 +107,10 @@ export function beginnerGuideTips(
   flow: FlowSummary,
 ): string[] {
   return [
-    "Each lyric line ≈ one 4-beat bar. Tap 1-2-3-4 while you read the grid.",
-    `Rhyme vibe: ${rhymeName}. Same color / letter = endings that rhyme.`,
-    `Flow density is ${flow.density} (avg ${flow.avgSyllablesPerBar} syllables/bar).`,
-    "Sky-blue marks breath room — even a free “&” or “e” is a place to steal air.",
-    "Learn by rewriting: keep the topic, change only the rhyme map or the syllable pocket.",
+    "Play the track and watch the yellow flash — that’s where you are in the bar.",
+    "Bold words = strong downbeats. Put your important words there.",
+    `This song’s pocket leans “${flow.dominantFeel}” (${flow.dominantPattern}).`,
+    "Sky BREATH badges = inhale spots (full beat or just e / & / a).",
+    `Rhymes: same color in the lyrics (${rhymeName} feel). Match colors when you write.`,
   ];
 }

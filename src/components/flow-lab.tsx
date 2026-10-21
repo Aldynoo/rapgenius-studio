@@ -1,15 +1,17 @@
 "use client";
 
-import { useEffect, useRef, useState, useTransition } from "react";
+import { useEffect, useMemo, useRef, useState, useTransition } from "react";
 import { BarTable } from "@/components/bar-table";
 import { BeatMetronome } from "@/components/beat-metronome";
+import { BeatPulse } from "@/components/beat-pulse";
 import { LyricsPanel } from "@/components/lyrics-panel";
 import { LearnPrimer, TeachPanels } from "@/components/teach-panels";
 import { YoutubePlayer } from "@/components/youtube-player";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { barsToCsv, downloadCsv } from "@/lib/csv";
-import type { AnalyzeResult } from "@/lib/types";
+import { phaseFromTime } from "@/lib/sync";
+import type { AnalyzeResult, PlaybackPhase } from "@/lib/types";
 import { cn } from "@/lib/utils";
 import { Download, Loader2, Sparkles, Wand2 } from "lucide-react";
 
@@ -23,9 +25,11 @@ export function FlowLab() {
   const [error, setError] = useState<string | null>(null);
   const [view, setView] = useState<"grid" | "lyrics" | "learn">("grid");
   const [pending, startTransition] = useTransition();
+  const [currentTime, setCurrentTime] = useState(0);
+  const [playing, setPlaying] = useState(false);
+  const [bpmOverride, setBpmOverride] = useState("");
   const lastUrlRef = useRef("");
 
-  // When the URL changes to a different video, drop stale overrides so re-detect works
   useEffect(() => {
     const next = url.trim();
     if (!next || next === lastUrlRef.current) return;
@@ -43,6 +47,9 @@ export function FlowLab() {
     setError(null);
     setResult(null);
     setView("grid");
+    setCurrentTime(0);
+    setPlaying(false);
+    setBpmOverride("");
     startTransition(async () => {
       try {
         const res = await fetch("/api/analyze", {
@@ -74,8 +81,6 @@ export function FlowLab() {
 
   function onSubmit(e: React.FormEvent) {
     e.preventDefault();
-    // Never send leftover artist/title/lyrics from a previous song unless
-    // the user explicitly opened manual mode for this run.
     runAnalyze({
       url,
       artist: showManual && artist.trim() ? artist.trim() : undefined,
@@ -84,6 +89,28 @@ export function FlowLab() {
         showManual && manualLyrics.trim() ? manualLyrics.trim() : undefined,
     });
   }
+
+  const bpm = useMemo(() => {
+    const override = Number(bpmOverride);
+    if (override >= 55 && override <= 200) return override;
+    return result?.bpm || 90;
+  }, [bpmOverride, result?.bpm]);
+
+  const phase: PlaybackPhase | null = useMemo(() => {
+    if (!result) return null;
+    return phaseFromTime(
+      currentTime,
+      result.timedLines,
+      bpm,
+      result.timedLines?.[0]?.startSec ?? 0,
+      result.bars.length,
+    );
+  }, [result, currentTime, bpm]);
+
+  const onTime = (time: number, isPlaying: boolean) => {
+    setCurrentTime(time);
+    setPlaying(isPlaying);
+  };
 
   return (
     <div className="mx-auto flex w-full max-w-6xl flex-col gap-8 px-4 pb-20 pt-8 sm:px-6">
@@ -94,12 +121,11 @@ export function FlowLab() {
             FlowBar
           </p>
           <h1 className="mt-3 text-xl font-medium text-[var(--ink)] sm:text-2xl">
-            Learn bars, breath, rhyme, and flow — from any YouTube track.
+            Play the song. Watch the beat. Write in the pocket.
           </h1>
           <p className="mt-3 max-w-xl text-[15px] leading-relaxed text-[var(--ink-muted)]">
-            Paste a link. We pull the lyrics, map each line onto beats 1–4, color
-            the rhymes, mark every open 16th where you can breathe, and explain
-            the schemes in plain English so you can write your own.
+            Yellow shows where you are in the bar. Bold words are strong hits.
+            Sky badges are breath. Colored words in the lyrics are the rhymes.
           </p>
         </div>
         <div className="hero-wave" aria-hidden />
@@ -168,28 +194,21 @@ export function FlowLab() {
               : "Fix artist / title / paste lyrics manually"}
           </button>
           {showManual && (
-            <div className="mt-2 space-y-2">
-              <p className="text-xs text-[var(--ink-muted)]">
-                Manual fields are only sent when this panel is open — so a new
-                YouTube link always re-detects cleanly.
-              </p>
-              <textarea
-                value={manualLyrics}
-                onChange={(e) => setManualLyrics(e.target.value)}
-                rows={8}
-                placeholder="One lyric line per bar…"
-                className="w-full rounded-lg border border-[var(--ink-line)] bg-[var(--sheet)] p-3 font-mono text-sm outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring)]"
-              />
-            </div>
+            <textarea
+              value={manualLyrics}
+              onChange={(e) => setManualLyrics(e.target.value)}
+              rows={8}
+              placeholder="One lyric line per bar…"
+              className="mt-2 w-full rounded-lg border border-[var(--ink-line)] bg-[var(--sheet)] p-3 font-mono text-sm outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring)]"
+            />
           )}
         </div>
 
         {pending && (
           <div className="rounded-lg border border-[var(--ink-line)] bg-[var(--sheet)] px-4 py-3 text-sm text-[var(--ink-muted)]">
-            Detecting song & building your lesson…
+            Detecting song, lyrics timing, and beat map…
           </div>
         )}
-
         {error && (
           <div
             role="alert"
@@ -203,66 +222,76 @@ export function FlowLab() {
       {!result && !pending && <LearnPrimer />}
 
       {result && (
-        <div key={result.analyzeId} className="space-y-8 animate-in">
+        <div key={result.analyzeId} className="space-y-6 animate-in">
           <div className="flex flex-wrap items-end justify-between gap-3">
             <div>
               <p className="text-sm uppercase tracking-[0.14em] text-[var(--ink-muted)]">
                 {result.isDemo ? "Practice lesson" : "Detected track"}
               </p>
               <h2 className="font-[family-name:var(--font-display)] text-3xl font-bold text-[var(--ink)]">
-                {result.artist}{" "}
-                <span className="font-normal text-[var(--ink-muted)]">–</span>{" "}
-                {result.title}
+                {result.artist} – {result.title}
               </h2>
               <p className="mt-1 text-xs text-[var(--ink-muted)]">
-                Lyrics via {result.lyricsSource} · {result.bars.length} bars ·
-                rhyme vibe: {result.rhymeAnalysis.dominantName}
+                {result.lyricsSource} · {result.bars.length} bars ·{" "}
+                {result.hasSync ? "line-sync on" : "BPM count"} · ~{bpm} BPM
               </p>
             </div>
-            <Button
-              type="button"
-              variant="outline"
-              className="gap-2"
-              onClick={() =>
-                downloadCsv(
-                  `${result.artist}-${result.title}-flowbar.csv`
-                    .replace(/[^\w.-]+/g, "_")
-                    .toLowerCase(),
-                  barsToCsv(result.bars),
-                )
-              }
-            >
-              <Download className="size-4" />
-              Export CSV
-            </Button>
+            <div className="flex flex-wrap items-center gap-2">
+              <label className="flex items-center gap-2 text-xs text-[var(--ink-muted)]">
+                BPM
+                <Input
+                  value={bpmOverride || String(result.bpm || bpm)}
+                  onChange={(e) => setBpmOverride(e.target.value)}
+                  className="h-9 w-20"
+                  inputMode="numeric"
+                />
+              </label>
+              <Button
+                type="button"
+                variant="outline"
+                className="gap-2"
+                onClick={() =>
+                  downloadCsv(
+                    `${result.artist}-${result.title}-flowbar.csv`
+                      .replace(/[^\w.-]+/g, "_")
+                      .toLowerCase(),
+                    barsToCsv(result.bars),
+                  )
+                }
+              >
+                <Download className="size-4" />
+                Export CSV
+              </Button>
+            </div>
           </div>
 
           {result.isDemo || !result.videoId ? (
-            <div className="space-y-2">
-              <BeatMetronome />
-              <p className="text-xs text-[var(--ink-muted)]">
-                Demo uses a metronome. Paste any YouTube link above and hit
-                Re-analyze for a real embedded player.
-              </p>
-            </div>
+            <BeatMetronome bpm={bpm} onTime={onTime} />
           ) : (
             <YoutubePlayer
               videoId={result.videoId}
               instanceKey={result.analyzeId}
+              onTime={onTime}
             />
           )}
 
+          <BeatPulse
+            phase={phase}
+            playing={playing}
+            bpm={bpm}
+            hasSync={result.hasSync}
+            barLabel={
+              phase ? `Bar ${phase.barIndex + 1}/${result.bars.length}` : undefined
+            }
+          />
+
           <div className="w-full space-y-4">
-            <div
-              role="tablist"
-              aria-label="Results view"
-              className="flex flex-wrap gap-2"
-            >
+            <div role="tablist" className="flex flex-wrap gap-2">
               {(
                 [
                   ["grid", "Beat grid"],
-                  ["lyrics", "Lyrics + breath"],
-                  ["learn", "Rhyme & flow lesson"],
+                  ["lyrics", "Lyrics"],
+                  ["learn", "Write on beat"],
                 ] as const
               ).map(([id, label]) => (
                 <button
@@ -284,16 +313,15 @@ export function FlowLab() {
             </div>
 
             {view === "grid" && (
-              <div id="panel-grid">
-                <BarTable bars={result.bars} />
-              </div>
+              <BarTable bars={result.bars} phase={phase} playing={playing} />
             )}
             {view === "lyrics" && (
-              <div
-                id="panel-lyrics"
-                className="rounded-xl border border-[var(--ink-line)] bg-[var(--sheet)] p-4 sm:p-6"
-              >
-                <LyricsPanel bars={result.bars} />
+              <div className="rounded-xl border border-[var(--ink-line)] bg-[var(--sheet)] p-4 sm:p-6">
+                <LyricsPanel
+                  bars={result.bars}
+                  phase={phase}
+                  playing={playing}
+                />
               </div>
             )}
             {view === "learn" && <TeachPanels result={result} />}

@@ -1,8 +1,12 @@
+import { estimateBpm, parseSyncedLyrics, type TimedLine } from "./sync";
+
 export type LyricsHit = {
   lyrics: string;
   source: string;
   artist: string;
   title: string;
+  timedLines: TimedLine[] | null;
+  bpm: number | null;
 };
 
 type LrcLibTrack = {
@@ -37,7 +41,6 @@ function normalizeLyrics(raw: string): string {
     .join("\n");
 }
 
-/** Reject stub / placeholder entries (LRCLIB sometimes returns "probe"). */
 function isUsableLyrics(raw: string): boolean {
   const text = normalizeLyrics(raw);
   if (text.length < 40) return false;
@@ -45,6 +48,48 @@ function isUsableLyrics(raw: string): boolean {
   if (lines.length < 4) return false;
   if (/^(probe|test|n\/a|instrumental)$/i.test(text.trim())) return false;
   return true;
+}
+
+function fromTrack(hit: LrcLibTrack): LyricsHit | null {
+  const timed = hit.syncedLyrics ? parseSyncedLyrics(hit.syncedLyrics) : null;
+  const raw =
+    (timed && timed.length >= 4
+      ? timed.map((t) => t.text).join("\n")
+      : null) ||
+    hit.plainLyrics ||
+    (hit.syncedLyrics ? stripSynced(hit.syncedLyrics) : "");
+  if (!raw?.trim() || !isUsableLyrics(raw)) return null;
+  const lyrics = normalizeLyrics(raw);
+  const usableTimed =
+    timed && timed.length >= 4
+      ? timed.filter((t) => lyrics.split("\n").includes(t.text) || true)
+      : null;
+  // Prefer timed lines that match normalized lyric line count closely
+  let timedLines: TimedLine[] | null = null;
+  if (usableTimed && usableTimed.length >= 4) {
+    const plainLines = lyrics.split("\n");
+    if (Math.abs(usableTimed.length - plainLines.length) <= 3) {
+      timedLines = usableTimed.map((t, i) => ({ ...t, index: i }));
+    } else if (usableTimed.length >= plainLines.length) {
+      timedLines = plainLines.map((text, i) => {
+        const src = usableTimed[i] || usableTimed[usableTimed.length - 1];
+        return {
+          index: i,
+          text,
+          startSec: src.startSec,
+          endSec: src.endSec,
+        };
+      });
+    }
+  }
+  return {
+    lyrics,
+    source: timedLines ? "LRCLIB (synced)" : "LRCLIB",
+    artist: hit.artistName,
+    title: hit.trackName,
+    timedLines,
+    bpm: timedLines ? estimateBpm(timedLines) : null,
+  };
 }
 
 async function searchLrcLib(
@@ -57,22 +102,18 @@ async function searchLrcLib(
   });
   if (!res.ok) return null;
   const results = (await res.json()) as LrcLibTrack[];
-  const hit = results.find((t) => {
-    if (t.instrumental) return false;
-    const raw =
-      t.plainLyrics || (t.syncedLyrics ? stripSynced(t.syncedLyrics) : "");
-    return raw && isUsableLyrics(raw);
+  // Prefer tracks that have real synced lyrics
+  const ranked = [...results].sort((a, b) => {
+    const as = a.syncedLyrics && !/probe/i.test(a.syncedLyrics) ? 1 : 0;
+    const bs = b.syncedLyrics && !/probe/i.test(b.syncedLyrics) ? 1 : 0;
+    return bs - as;
   });
-  if (!hit) return null;
-  const raw =
-    hit.plainLyrics || (hit.syncedLyrics ? stripSynced(hit.syncedLyrics) : "");
-  if (!raw?.trim() || !isUsableLyrics(raw)) return null;
-  return {
-    lyrics: normalizeLyrics(raw),
-    source: "LRCLIB",
-    artist: hit.artistName,
-    title: hit.trackName,
-  };
+  for (const t of ranked) {
+    if (t.instrumental) continue;
+    const hit = fromTrack(t);
+    if (hit) return hit;
+  }
+  return null;
 }
 
 async function getLrcLibExact(
@@ -89,15 +130,7 @@ async function getLrcLibExact(
   if (!res.ok) return null;
   const hit = (await res.json()) as LrcLibTrack;
   if (hit.instrumental) return null;
-  const raw =
-    hit.plainLyrics || (hit.syncedLyrics ? stripSynced(hit.syncedLyrics) : "");
-  if (!raw?.trim() || !isUsableLyrics(raw)) return null;
-  return {
-    lyrics: normalizeLyrics(raw),
-    source: "LRCLIB",
-    artist: hit.artistName,
-    title: hit.trackName,
-  };
+  return fromTrack(hit);
 }
 
 async function lyricsOvh(artist: string, title: string): Promise<LyricsHit | null> {
@@ -105,12 +138,14 @@ async function lyricsOvh(artist: string, title: string): Promise<LyricsHit | nul
   const res = await fetch(url);
   if (!res.ok) return null;
   const data = (await res.json()) as { lyrics?: string };
-  if (!data.lyrics?.trim()) return null;
+  if (!data.lyrics?.trim() || !isUsableLyrics(data.lyrics)) return null;
   return {
     lyrics: normalizeLyrics(data.lyrics),
     source: "lyrics.ovh",
     artist,
     title,
+    timedLines: null,
+    bpm: null,
   };
 }
 
@@ -119,8 +154,8 @@ export async function fetchLyrics(
   title: string,
 ): Promise<LyricsHit | null> {
   const attempts = [
-    () => getLrcLibExact(artist, title),
     () => searchLrcLib(artist, title),
+    () => getLrcLibExact(artist, title),
     () => lyricsOvh(artist, title),
   ];
   for (const attempt of attempts) {
@@ -128,7 +163,7 @@ export async function fetchLyrics(
       const hit = await attempt();
       if (hit?.lyrics) return hit;
     } catch {
-      // try next source
+      // next
     }
   }
   return null;

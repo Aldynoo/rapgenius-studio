@@ -1,7 +1,6 @@
-import { countSyllables, tokenizeLine } from "./syllables";
+import { cleanWord, countSyllables, tokenizeLine } from "./syllables";
 import type { BeatSlot, SubdivName, SubdivSlot } from "./types";
 
-/** Subdivision labels for 1–4 syllables in a single beat */
 export function subdivisionLabel(syllables: number): string {
   if (syllables <= 0) return "—";
   if (syllables === 1) return "1";
@@ -11,7 +10,6 @@ export function subdivisionLabel(syllables: number): string {
   return `1 e & a (+${syllables - 4})`;
 }
 
-/** Map syllable count onto the 16th-note grid inside one beat. */
 export function slotsForSyllables(syllables: number): SubdivSlot[] {
   const names: SubdivName[] = ["1", "e", "&", "a"];
   if (syllables <= 0) {
@@ -41,11 +39,13 @@ export function slotsForSyllables(syllables: number): SubdivSlot[] {
       { name: "a", filled: true },
     ];
   }
-  // 4+ = fully packed sixteenths
   return names.map((name) => ({ name, filled: true }));
 }
 
-function breathFromSlots(slots: SubdivSlot[], fullBeat: boolean): {
+function breathFromSlots(
+  slots: SubdivSlot[],
+  fullBeat: boolean,
+): {
   hasBreathRoom: boolean;
   breathLabel?: string;
   openSlots: SubdivName[];
@@ -57,39 +57,34 @@ function breathFromSlots(slots: SubdivSlot[], fullBeat: boolean): {
   if (fullBeat || openSlots.length === 4) {
     return {
       hasBreathRoom: true,
-      breathLabel: "1 full beat breath",
+      breathLabel: "BREATH · full beat",
       openSlots,
     };
   }
   const fraction =
     openSlots.length === 1
-      ? "¼ beat"
+      ? "¼"
       : openSlots.length === 2
-        ? "½ beat"
-        : "¾ beat";
+        ? "½"
+        : "¾";
   return {
     hasBreathRoom: true,
-    breathLabel: `${fraction} breath (open: ${openSlots.join(" · ")})`,
+    breathLabel: `BREATH · ${fraction} (${openSlots.join(" ")})`,
     openSlots,
   };
-}
-
-function breathAmount(emptyBeats: number): string {
-  if (emptyBeats <= 0) return "";
-  if (emptyBeats === 1) return "1 full beat breath";
-  return `${emptyBeats} full beats breath`;
 }
 
 type WordPiece = { word: string; syllables: number };
 
 /**
- * Pack words into 4 beats, keeping words whole when possible.
- * Target ≈ even syllable spread across the bar.
+ * Pack words left-to-right across 4 beats for a clearer “where words sit” map.
+ * Target even syllable load; first word in a beat is the strong (downbeat) word.
  */
 export function distributeToBeats(line: string): {
   beats: [BeatSlot, BeatSlot, BeatSlot, BeatSlot];
   totalSyllables: number;
   trailingBreathBeats: number;
+  strongWords: string[];
 } {
   const tokens = tokenizeLine(line);
   const pieces: WordPiece[] = tokens.map((word) => ({
@@ -97,7 +92,6 @@ export function distributeToBeats(line: string): {
     syllables: countSyllables(word),
   }));
   const totalSyllables = pieces.reduce((s, p) => s + p.syllables, 0);
-
   const buckets: WordPiece[][] = [[], [], [], []];
 
   if (totalSyllables === 0) {
@@ -106,34 +100,24 @@ export function distributeToBeats(line: string): {
       beats: [empty, empty, empty, empty],
       totalSyllables: 0,
       trailingBreathBeats: 4,
+      strongWords: [],
     };
   }
 
-  const ideal = totalSyllables / 4;
+  const ideal = Math.max(1, totalSyllables / 4);
   let beatIndex = 0;
   let beatLoad = 0;
 
   for (const piece of pieces) {
-    while (
-      beatIndex < 3 &&
-      beatLoad > 0 &&
-      beatLoad >= ideal - 0.25 &&
-      beatLoad + piece.syllables > ideal + 0.75
-    ) {
-      beatIndex += 1;
-      beatLoad = 0;
-    }
-
     if (
       beatIndex < 3 &&
       beatLoad > 0 &&
-      beatLoad + piece.syllables > Math.max(ideal * 1.6, 4) &&
-      piece.syllables <= Math.ceil(ideal) + 2
+      beatLoad >= ideal - 0.2 &&
+      beatLoad + piece.syllables > ideal + 0.55
     ) {
       beatIndex += 1;
       beatLoad = 0;
     }
-
     buckets[beatIndex].push(piece);
     beatLoad += piece.syllables;
   }
@@ -153,13 +137,18 @@ export function distributeToBeats(line: string): {
     else break;
   }
   if (trailing > 0) {
-    const label = breathAmount(trailing);
     for (let i = 4 - trailing; i < 4; i++) {
-      beats[i] = { ...beats[i], breathLabel: label };
+      beats[i] = {
+        ...beats[i],
+        breathLabel:
+          trailing > 1 ? `BREATH · ${trailing} beats` : "BREATH · full beat",
+      };
     }
   }
 
-  return { beats, totalSyllables, trailingBreathBeats: trailing };
+  const strongWords = beats.flatMap((b) => b.strongWords);
+
+  return { beats, totalSyllables, trailingBreathBeats: trailing, strongWords };
 }
 
 function makeBeat(
@@ -170,6 +159,8 @@ function makeBeat(
   const syl = syllables ?? words.reduce((s, w) => s + countSyllables(w), 0);
   const slots = slotsForSyllables(syl);
   const breath = breathFromSlots(slots, isBreath || syl === 0);
+  const strongWords =
+    !isBreath && words.length > 0 ? [cleanWord(words[0])].filter(Boolean) : [];
   return {
     label: subdivisionLabel(syl),
     words,
@@ -179,13 +170,10 @@ function makeBeat(
     breathLabel: breath.breathLabel,
     slots,
     openSlots: breath.openSlots,
+    strongWords,
   };
 }
 
 export function flowPatternFromBeats(beats: BeatSlot[]): string {
   return beats.map((b) => b.syllables).join("-");
-}
-
-export function subdivisionScheme(beats: BeatSlot[]): string {
-  return beats.map((b) => b.label).join("  |  ");
 }

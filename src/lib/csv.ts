@@ -26,7 +26,8 @@ export function barsToCsv(bars: BarRow[]): string {
     const cells = bar.beats.flatMap((beat) => [
       beat.label,
       beat.isBreath ? "" : beat.words.join(" "),
-      beat.breathLabel || (beat.openSlots.length ? `open ${beat.openSlots.join(" ")}` : ""),
+      beat.breathLabel ||
+        (beat.openSlots.length ? `BREATH ${beat.openSlots.join(" ")}` : ""),
     ]);
     return [
       String(bar.index + 1),

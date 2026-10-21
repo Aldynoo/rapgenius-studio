@@ -7,7 +7,6 @@ import { ExternalLink, Pause, Play, RotateCcw, Square } from "lucide-react";
 
 type Props = {
   videoId: string;
-  /** Change this on every analyze so the iframe remounts cleanly */
   instanceKey?: string;
 };
 
@@ -15,7 +14,7 @@ export function YoutubePlayer({ videoId, instanceKey }: Props) {
   const playerRef = useRef<YouTubePlayer | null>(null);
   const [ready, setReady] = useState(false);
   const [playing, setPlaying] = useState(false);
-  const [embedError, setEmbedError] = useState(false);
+  const [mode, setMode] = useState<"api" | "iframe">("api");
   const mountKey = `${videoId}:${instanceKey || "0"}`;
 
   const origin = useMemo(() => {
@@ -26,14 +25,13 @@ export function YoutubePlayer({ videoId, instanceKey }: Props) {
   useEffect(() => {
     setReady(false);
     setPlaying(false);
-    setEmbedError(false);
+    setMode("api");
     playerRef.current = null;
   }, [mountKey]);
 
   const onReady = useCallback((e: YouTubeEvent) => {
     playerRef.current = e.target;
     setReady(true);
-    setEmbedError(false);
   }, []);
 
   const onStateChange = useCallback((e: YouTubeEvent) => {
@@ -41,7 +39,8 @@ export function YoutubePlayer({ videoId, instanceKey }: Props) {
   }, []);
 
   const onError = useCallback(() => {
-    setEmbedError(true);
+    // Error 150/101/100 etc — fall back to plain iframe, then YouTube link
+    setMode("iframe");
     setReady(false);
   }, []);
 
@@ -61,15 +60,14 @@ export function YoutubePlayer({ videoId, instanceKey }: Props) {
   };
 
   const watchUrl = `https://www.youtube.com/watch?v=${videoId}`;
-  const embedUrl = `https://www.youtube.com/embed/${videoId}?rel=0&modestbranding=1&playsinline=1&enablejsapi=1${
+  const embedUrl = `https://www.youtube-nocookie.com/embed/${videoId}?rel=0&modestbranding=1&playsinline=1${
     origin ? `&origin=${encodeURIComponent(origin)}` : ""
   }`;
 
   return (
     <div className="space-y-3">
       <div className="player-frame overflow-hidden rounded-xl border border-[var(--ink-line)] bg-black shadow-[0_18px_40px_-24px_rgba(22,24,29,0.55)]">
-        {/* Prefer the IFrame API player; fall back to a plain embed if API errors */}
-        {!embedError ? (
+        {mode === "api" ? (
           <YouTube
             key={mountKey}
             videoId={videoId}
@@ -81,7 +79,7 @@ export function YoutubePlayer({ videoId, instanceKey }: Props) {
             opts={{
               width: "100%",
               height: "100%",
-              host: "https://www.youtube.com",
+              host: "https://www.youtube-nocookie.com",
               playerVars: {
                 rel: 0,
                 modestbranding: 1,
@@ -94,10 +92,10 @@ export function YoutubePlayer({ videoId, instanceKey }: Props) {
           />
         ) : (
           <iframe
-            key={`fallback-${mountKey}`}
+            key={`iframe-${mountKey}`}
             src={embedUrl}
             title="YouTube player"
-            className="aspect-video h-full w-full"
+            className="aspect-video h-full w-full border-0"
             allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
             allowFullScreen
             referrerPolicy="strict-origin-when-cross-origin"
@@ -106,7 +104,7 @@ export function YoutubePlayer({ videoId, instanceKey }: Props) {
       </div>
 
       <div className="flex flex-wrap items-center gap-2">
-        {!embedError ? (
+        {mode === "api" ? (
           <>
             <Button
               type="button"
@@ -144,11 +142,11 @@ export function YoutubePlayer({ videoId, instanceKey }: Props) {
           </>
         ) : (
           <p className="text-sm text-[var(--ink-muted)]">
-            Using basic embed controls inside the player. API controls unavailable
-            for this video in this browser.
+            Use the player controls in the video, or open YouTube if it still
+            says unavailable (some tracks block embeds).
           </p>
         )}
-        <Button asChild variant="outline" className="gap-2 sm:ml-auto">
+        <Button asChild className="gap-2 sm:ml-auto">
           <a href={watchUrl} target="_blank" rel="noopener noreferrer">
             <ExternalLink className="size-4" />
             Open on YouTube

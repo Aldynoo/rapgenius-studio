@@ -79,7 +79,7 @@ export function buildFlowSummary(bars: BarRow[]): FlowSummary {
 
   const styleHints = [
     `Numbers like ${dominantPattern} mean syllables on Beat 1, 2, 3, then 4.`,
-    `Inside a beat: 1 = one hit · 1 & = two · 1 & a = three · 1 e & a = four sixteenths.`,
+    `Inside a beat: 1 = one hit, 1 and = two, 1 and a = three, 1 e and a = four.`,
     `Feel of this song’s main pocket: ${dominantFeel}.`,
     density === "sparse"
       ? "Sparse bars leave sky-blue rest — melodic and clear for beginners."

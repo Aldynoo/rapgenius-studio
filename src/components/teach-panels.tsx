@@ -59,13 +59,13 @@ export function TeachPanels({ result }: Props) {
             <li className="learn-step">
               <p className="font-semibold text-[var(--ink)]">Roll (3-3-3-3)</p>
               <p className="text-[var(--ink-muted)]">
-                Triplet feel (1 & a). Great for melodic raps.
+                Triplet feel (1 and a). Great for melodic raps.
               </p>
             </li>
             <li className="learn-step">
               <p className="font-semibold text-[var(--ink)]">Bounce (4-0-4-0)</p>
               <p className="text-[var(--ink-muted)]">
-                Pack Beats 1 & 3, rest on 2 & 4. Feels like a head-nod.
+                Pack Beats 1 and 3, rest on 2 and 4. Feels like a head-nod.
               </p>
             </li>
             <li className="learn-step">
@@ -142,7 +142,7 @@ export function LearnPrimer() {
           <p className="text-sm font-semibold text-[var(--ink)]">1. Hear</p>
           <p className="mt-1 text-xs text-[var(--ink-muted)]">
             Play the YouTube track. Yellow flashes show Beat 1–4 and the little
-            1 e & a pieces inside each beat.
+            1 e and a pieces inside each beat.
           </p>
         </div>
         <div className="learn-step">

@@ -26,8 +26,8 @@ function feelForPattern(pattern: string): string {
   const zeros = parts.filter((n) => n === 0).length;
   if (zeros >= 2) return "Breathy / spacey — lots of rest to inhale";
   if (zeros === 1) return "Syncopated — one beat is open on purpose";
-  if (parts.every((n) => n === 2)) return "Straight eighths — steady 1 & pocket";
-  if (parts.every((n) => n === 3)) return "Triplet-ish — rolling 1 & a feel";
+  if (parts.every((n) => n === 2)) return "Straight eighths — steady 1 and pocket";
+  if (parts.every((n) => n === 3)) return "Triplet-ish — rolling 1 and a feel";
   if (parts.every((n) => n === 4)) return "Sixteenth run — rapid-fire packed bar";
   if (Math.max(...parts) >= 4) return "Punchy contrast — dense hits next to lighter beats";
   return "Conversational pocket — natural speech rhythm";

@@ -1,13 +1,14 @@
 import { cleanWord, countSyllables, tokenizeLine } from "./syllables";
 import type { BeatSlot, SubdivName, SubdivSlot } from "./types";
 
+/** Plain English timing labels (no music-notation shorthand). */
 export function subdivisionLabel(syllables: number): string {
-  if (syllables <= 0) return "—";
+  if (syllables <= 0) return "rest";
   if (syllables === 1) return "1";
-  if (syllables === 2) return "1 &";
-  if (syllables === 3) return "1 & a";
-  if (syllables === 4) return "1 e & a";
-  return `1 e & a (+${syllables - 4})`;
+  if (syllables === 2) return "1 and";
+  if (syllables === 3) return "1 and a";
+  if (syllables === 4) return "1 e and a";
+  return `1 e and a (+${syllables - 4})`;
 }
 
 export function slotsForSyllables(syllables: number): SubdivSlot[] {
@@ -57,19 +58,22 @@ function breathFromSlots(
   if (fullBeat || openSlots.length === 4) {
     return {
       hasBreathRoom: true,
-      breathLabel: "BREATH · full beat",
+      breathLabel: "breath (full beat)",
       openSlots,
     };
   }
   const fraction =
     openSlots.length === 1
-      ? "¼"
+      ? "1/4 beat"
       : openSlots.length === 2
-        ? "½"
-        : "¾";
+        ? "1/2 beat"
+        : "3/4 beat";
+  const openEnglish = openSlots
+    .map((s) => (s === "&" ? "and" : s))
+    .join(", ");
   return {
     hasBreathRoom: true,
-    breathLabel: `BREATH · ${fraction} (${openSlots.join(" ")})`,
+    breathLabel: `breath (${fraction}: ${openEnglish})`,
     openSlots,
   };
 }
@@ -141,7 +145,9 @@ export function distributeToBeats(line: string): {
       beats[i] = {
         ...beats[i],
         breathLabel:
-          trailing > 1 ? `BREATH · ${trailing} beats` : "BREATH · full beat",
+          trailing > 1
+            ? `breath (${trailing} full beats)`
+            : "breath (full beat)",
       };
     }
   }

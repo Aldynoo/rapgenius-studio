@@ -32,8 +32,9 @@ export function LyricsPanel({ bars, phase, playing }: Props) {
   return (
     <div className="space-y-4">
       <p className="text-sm text-[var(--ink-muted)]">
-        Same color = those words rhyme. <strong className="text-[var(--ink)]">Bold</strong>{" "}
-        words hit the strong beat. Sky badges show breath. Yellow row = now.
+        Same color = those words rhyme.{" "}
+        <strong className="text-[var(--ink)]">Bold</strong> = strong beat. Sky
+        text = breath. Yellow row = now.
       </p>
       <ol className="space-y-2">
         {bars.map((bar) => {
@@ -51,7 +52,7 @@ export function LyricsPanel({ bars, phase, playing }: Props) {
               )}
             >
               <div className="flex gap-3">
-                <span className="w-6 shrink-0 pt-0.5 font-mono text-xs text-[var(--ink-muted)]">
+                <span className="w-6 shrink-0 pt-0.5 text-xs text-[var(--ink-muted)]">
                   {bar.index + 1}
                 </span>
                 <div className="min-w-0 flex-1">
@@ -79,34 +80,20 @@ export function LyricsPanel({ bars, phase, playing }: Props) {
                   </p>
                   <div className="mt-1.5 flex flex-wrap gap-1">
                     {bar.beats.map((beat, bi) => {
+                      if (!beat.isBreath && !beat.hasBreathRoom) return null;
                       const beatActive = isActive && phase?.beat === bi + 1;
-                      if (beat.isBreath) {
-                        return (
-                          <span
-                            key={bi}
-                            className={cn(
-                              "breath-badge",
-                              beatActive && "beat-flash",
-                            )}
-                          >
-                            Beat {bi + 1}: BREATH
-                          </span>
-                        );
-                      }
-                      if (beat.hasBreathRoom) {
-                        return (
-                          <span
-                            key={bi}
-                            className={cn(
-                              "breath-badge",
-                              beatActive && "beat-flash",
-                            )}
-                          >
-                            Beat {bi + 1}: {beat.breathLabel}
-                          </span>
-                        );
-                      }
-                      return null;
+                      return (
+                        <span
+                          key={bi}
+                          className={cn(
+                            "rounded px-1.5 py-0.5 text-[11px] font-medium text-[var(--breath-ink)]",
+                            "bg-[var(--breath-soft)]",
+                            beatActive && "beat-flash",
+                          )}
+                        >
+                          Beat {bi + 1}: {beat.breathLabel || "breath"}
+                        </span>
+                      );
                     })}
                   </div>
                 </div>

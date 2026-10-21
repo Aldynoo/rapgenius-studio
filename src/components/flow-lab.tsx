@@ -271,6 +271,7 @@ export function FlowLab() {
             <YoutubePlayer
               videoId={result.videoId}
               instanceKey={result.analyzeId}
+              videoTitle={`${result.artist} – ${result.title}`}
               onTime={onTime}
             />
           )}

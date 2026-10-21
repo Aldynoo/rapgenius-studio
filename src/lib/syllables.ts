@@ -35,24 +35,48 @@ const CONTRACTIONS: Record<string, number> = {
   outta: 2,
   lemme: 2,
   gimme: 2,
+  nigga: 2,
+  niggas: 2,
+  fuckin: 2,
+  "fuckin'": 2,
+  fuck: 1,
+  shit: 1,
+  bitch: 1,
+  ass: 1,
 };
 
+/**
+ * Normalize for syllable/rhyme matching only.
+ * Keeps letters and apostrophes — never censors slang.
+ * Display always uses the original token from the lyrics.
+ */
 export function cleanWord(raw: string): string {
   return raw
     .toLowerCase()
+    // Keep latin letters + apostrophe; strip other punctuation only
     .replace(/^[^a-z']+|[^a-z']+$/g, "")
     .replace(/'+/g, "'");
 }
 
 export function countSyllables(word: string): number {
   const w = cleanWord(word);
-  if (!w) return 0;
+  if (!w) {
+    // Still count a token that is only punctuation-stripped empty as 0,
+    // but if the raw token has letters outside a-z (rare), count 1 so it stays in the grid
+    if (/[a-zA-Z]/.test(word)) return 1;
+    return 0;
+  }
   if (CONTRACTIONS[w] != null) return CONTRACTIONS[w];
-  const n = syllable(w);
-  return Math.max(1, n);
+  try {
+    const n = syllable(w);
+    return Math.max(1, n);
+  } catch {
+    return Math.max(1, Math.ceil(w.length / 3));
+  }
 }
 
 export function tokenizeLine(line: string): string[] {
+  // Keep every whitespace-separated token exactly as written (slang, asterisks, etc.)
   return line
     .split(/\s+/)
     .map((t) => t.trim())

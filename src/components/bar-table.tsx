@@ -41,27 +41,17 @@ export function BarTable({ bars, phase, playing }: Props) {
   return (
     <div className="space-y-3">
       <div className="overflow-x-auto rounded-xl border border-[var(--ink-line)] bg-[var(--sheet)]">
-        <table className="w-full min-w-[900px] border-collapse text-left text-sm">
+        <table className="w-full min-w-[760px] border-collapse text-left text-sm">
           <thead>
             <tr className="bg-[var(--sheet-head)] text-[var(--ink)]">
-              <th className="sticky left-0 z-10 bg-[var(--sheet-head)] px-3 py-2.5 font-mono text-xs font-semibold">
-                #
+              <th className="sticky left-0 z-10 bg-[var(--sheet-head)] px-3 py-2.5 text-xs font-semibold">
+                Bar
               </th>
-              <th className="px-3 py-2.5 font-mono text-xs font-semibold">
-                Beat 1
-              </th>
-              <th className="px-3 py-2.5 font-mono text-xs font-semibold">
-                Beat 2
-              </th>
-              <th className="px-3 py-2.5 font-mono text-xs font-semibold">
-                Beat 3
-              </th>
-              <th className="px-3 py-2.5 font-mono text-xs font-semibold">
-                Beat 4
-              </th>
-              <th className="px-3 py-2.5 font-mono text-xs font-semibold">
-                Syllables
-              </th>
+              <th className="px-3 py-2.5 text-xs font-semibold">Beat 1</th>
+              <th className="px-3 py-2.5 text-xs font-semibold">Beat 2</th>
+              <th className="px-3 py-2.5 text-xs font-semibold">Beat 3</th>
+              <th className="px-3 py-2.5 text-xs font-semibold">Beat 4</th>
+              <th className="px-3 py-2.5 text-xs font-semibold">Syllables</th>
             </tr>
           </thead>
           <tbody>
@@ -72,11 +62,11 @@ export function BarTable({ bars, phase, playing }: Props) {
                   key={bar.index}
                   ref={isActive ? activeRef : undefined}
                   className={cn(
-                    "border-t border-[var(--ink-line)] transition-colors",
+                    "border-t border-[var(--ink-line)]",
                     isActive && "ring-2 ring-inset ring-[var(--pulse-line)]",
                   )}
                 >
-                  <td className="sticky left-0 z-10 bg-[var(--sheet)] px-3 py-2 align-top font-mono text-xs text-[var(--ink-muted)]">
+                  <td className="sticky left-0 z-10 bg-[var(--sheet)] px-3 py-2.5 align-top text-xs text-[var(--ink-muted)]">
                     {bar.index + 1}
                   </td>
                   {bar.beats.map((beat, i) => {
@@ -85,74 +75,57 @@ export function BarTable({ bars, phase, playing }: Props) {
                       <td
                         key={i}
                         className={cn(
-                          "px-2 py-2 align-top transition-colors duration-75",
+                          "px-3 py-2.5 align-top transition-colors duration-75",
                           beat.isBreath && "breath-cell",
-                          !beat.isBreath && beat.hasBreathRoom && "breath-partial",
+                          !beat.isBreath &&
+                            beat.hasBreathRoom &&
+                            "breath-partial",
                           beatActive && "beat-flash",
                         )}
                       >
-                        <div className="flex flex-col gap-1.5">
-                          <div className="flex flex-wrap gap-0.5">
-                            {beat.slots.map((slot, sIdx) => {
-                              const slotNow =
-                                beatActive && phase?.slot === sIdx;
-                              return (
-                                <span
-                                  key={slot.name}
-                                  className={cn(
-                                    "slot-chip",
-                                    slotNow
-                                      ? "slot-now"
-                                      : slot.filled
-                                        ? "filled"
-                                        : "open",
-                                  )}
-                                >
-                                  {slot.name}
-                                </span>
-                              );
-                            })}
-                          </div>
-                          {beat.isBreath ? (
-                            <span className="breath-badge">
-                              {beat.breathLabel || "BREATH"}
-                            </span>
-                          ) : (
-                            <>
-                              <p className="text-[13px] leading-snug text-[var(--ink)]">
-                                {beat.words.map((w, wi) => {
-                                  const bare = cleanWord(w);
-                                  const letter = bar.rhymeWordLetters[bare];
-                                  const strong = beat.strongWords.includes(bare);
-                                  return (
-                                    <span key={`${w}-${wi}`}>
-                                      {wi > 0 ? " " : ""}
-                                      <span
-                                        className={cn(strong && "font-bold")}
-                                        style={
-                                          letter
-                                            ? rhymeSoftStyle(letter)
-                                            : undefined
-                                        }
-                                      >
-                                        {w}
-                                      </span>
+                        <p className="mb-1 text-[11px] font-semibold uppercase tracking-wide text-[var(--ink-muted)]">
+                          {beat.label}
+                        </p>
+                        {beat.isBreath ? (
+                          <p className="text-sm font-semibold text-[var(--breath-ink)]">
+                            {beat.breathLabel || "breath"}
+                          </p>
+                        ) : (
+                          <>
+                            <p className="text-[15px] leading-snug text-[var(--ink)]">
+                              {beat.words.map((w, wi) => {
+                                const bare = cleanWord(w);
+                                const letter = bar.rhymeWordLetters[bare];
+                                const strong =
+                                  beat.strongWords.includes(bare);
+                                return (
+                                  <span key={`${bar.index}-${i}-${wi}`}>
+                                    {wi > 0 ? " " : ""}
+                                    <span
+                                      className={cn(strong && "font-bold")}
+                                      style={
+                                        letter
+                                          ? rhymeSoftStyle(letter)
+                                          : undefined
+                                      }
+                                    >
+                                      {w}
                                     </span>
-                                  );
-                                })}
+                                  </span>
+                                );
+                              })}
+                            </p>
+                            {beat.hasBreathRoom && (
+                              <p className="mt-1 text-xs font-medium text-[var(--breath-ink)]">
+                                {beat.breathLabel}
                               </p>
-                              {beat.hasBreathRoom && (
-                                <span className="breath-badge">
-                                  {beat.breathLabel}
-                                </span>
-                              )}
-                            </>
-                          )}
-                        </div>
+                            )}
+                          </>
+                        )}
                       </td>
                     );
                   })}
-                  <td className="px-3 py-2 align-top font-mono font-semibold tabular-nums text-[var(--ink)]">
+                  <td className="px-3 py-2.5 align-top font-semibold tabular-nums text-[var(--ink)]">
                     {bar.totalSyllables}
                   </td>
                 </tr>
@@ -161,9 +134,9 @@ export function BarTable({ bars, phase, playing }: Props) {
           </tbody>
         </table>
         <div className="border-t border-[var(--ink-line)] bg-[var(--sheet-head)] px-3 py-2 text-xs text-[var(--ink-muted)]">
-          <strong>Bold</strong> = strong downbeat word ·{" "}
-          <span className="breath-badge inline">BREATH</span> = room to inhale ·
-          yellow flash = where the song is right now · colored words rhyme
+          Timing: <strong>1</strong> · <strong>1 and</strong> ·{" "}
+          <strong>1 and a</strong> · <strong>1 e and a</strong>. Bold = strong
+          hit. Sky = breath. Yellow = playing now. Colored words rhyme.
         </div>
       </div>
       {!playing && bars.length > PREVIEW && (

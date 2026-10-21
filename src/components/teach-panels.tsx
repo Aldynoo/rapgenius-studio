@@ -21,7 +21,7 @@ export function TeachPanels({ result }: Props) {
           {[
             {
               t: "Count out loud",
-              d: "Play the track. Say 1-e-&-a · 2-e-&-a · 3-e-&-a · 4-e-&-a with the yellow pulse until it feels automatic.",
+              d: "Play the track. Say 1 e and a, 2 e and a, 3 e and a, 4 e and a with the yellow pulse until it feels automatic.",
             },
             {
               t: "Land strong words on 1",
@@ -29,7 +29,7 @@ export function TeachPanels({ result }: Props) {
             },
             {
               t: "Steal air on BREATH",
-              d: "Sky badges mark free space — a whole beat or just an open e / & / a. Inhale there so you never gasp mid-bar.",
+              d: "Sky text marks free space — a whole beat or a little open slot. Inhale there so you never gasp mid-bar.",
             },
             {
               t: "Copy a pocket, then bend it",

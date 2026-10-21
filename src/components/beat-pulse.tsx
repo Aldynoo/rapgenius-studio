@@ -3,7 +3,8 @@
 import type { PlaybackPhase } from "@/lib/types";
 import { cn } from "@/lib/utils";
 
-const SUBS = ["1", "e", "&", "a"] as const;
+/** Plain English subdivision names */
+const SUBS = ["1", "e", "and", "a"] as const;
 
 type Props = {
   phase: PlaybackPhase | null;
@@ -12,6 +13,11 @@ type Props = {
   hasSync: boolean;
   barLabel?: string;
 };
+
+function subdivEnglish(subdiv: string | undefined): string {
+  if (!subdiv || subdiv === "&") return "and";
+  return subdiv;
+}
 
 export function BeatPulse({ phase, playing, bpm, hasSync, barLabel }: Props) {
   return (
@@ -31,9 +37,11 @@ export function BeatPulse({ phase, playing, bpm, hasSync, barLabel }: Props) {
               : "Press Play — beats flash so you can see the pocket"}
           </p>
         </div>
-        <p className="font-mono text-sm font-semibold text-[var(--ink)]">
-          {barLabel || "—"}
-          {phase ? ` · Beat ${phase.beat} · ${phase.subdiv}` : ""}
+        <p className="text-sm font-semibold text-[var(--ink)]">
+          {barLabel || "-"}
+          {phase
+            ? ` | Beat ${phase.beat} | ${subdivEnglish(phase.subdiv)}`
+            : ""}
         </p>
       </div>
 
@@ -45,7 +53,9 @@ export function BeatPulse({ phase, playing, bpm, hasSync, barLabel }: Props) {
               key={beat}
               className={cn(
                 "rounded-lg border px-2 py-3 transition-colors duration-75",
-                active ? "beat-flash border-[var(--pulse-line)]" : "border-[var(--ink-line)] bg-[var(--sheet-head)]",
+                active
+                  ? "beat-flash border-[var(--pulse-line)]"
+                  : "border-[var(--ink-line)] bg-[var(--sheet-head)]",
               )}
             >
               <p
@@ -58,8 +68,7 @@ export function BeatPulse({ phase, playing, bpm, hasSync, barLabel }: Props) {
               </p>
               <div className="mt-2 flex justify-center gap-1">
                 {SUBS.map((name, slot) => {
-                  const slotOn =
-                    active && phase?.slot === slot;
+                  const slotOn = active && phase?.slot === slot;
                   return (
                     <span
                       key={name}

@@ -1,10 +1,10 @@
 "use client";
 
-import { useState, useTransition } from "react";
+import { useEffect, useRef, useState, useTransition } from "react";
 import { BarTable } from "@/components/bar-table";
 import { BeatMetronome } from "@/components/beat-metronome";
 import { LyricsPanel } from "@/components/lyrics-panel";
-import { SchemePanels } from "@/components/scheme-panels";
+import { LearnPrimer, TeachPanels } from "@/components/teach-panels";
 import { YoutubePlayer } from "@/components/youtube-player";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -21,22 +21,40 @@ export function FlowLab() {
   const [showManual, setShowManual] = useState(false);
   const [result, setResult] = useState<AnalyzeResult | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [view, setView] = useState<"grid" | "lyrics">("grid");
+  const [view, setView] = useState<"grid" | "lyrics" | "learn">("grid");
   const [pending, startTransition] = useTransition();
+  const lastUrlRef = useRef("");
+
+  // When the URL changes to a different video, drop stale overrides so re-detect works
+  useEffect(() => {
+    const next = url.trim();
+    if (!next || next === lastUrlRef.current) return;
+    if (lastUrlRef.current && next !== lastUrlRef.current) {
+      setArtist("");
+      setTitle("");
+      setManualLyrics("");
+      setShowManual(false);
+      setError(null);
+    }
+    lastUrlRef.current = next;
+  }, [url]);
 
   function runAnalyze(payload: Record<string, unknown>) {
     setError(null);
+    setResult(null);
+    setView("grid");
     startTransition(async () => {
       try {
         const res = await fetch("/api/analyze", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify(payload),
+          cache: "no-store",
         });
         const data = await res.json();
         if (!res.ok) {
           setError(data.error || "Something went wrong.");
-          if (data.error?.includes("Paste lyrics manually")) {
+          if (String(data.error || "").toLowerCase().includes("lyrics")) {
             setShowManual(true);
           }
           return;
@@ -45,7 +63,9 @@ export function FlowLab() {
         setArtist(data.artist || "");
         setTitle(data.title || "");
         setManualLyrics(data.lyrics || "");
-        setView("grid");
+        if (typeof payload.url === "string") {
+          lastUrlRef.current = payload.url.trim();
+        }
       } catch {
         setError("Network error — try again.");
       }
@@ -54,29 +74,32 @@ export function FlowLab() {
 
   function onSubmit(e: React.FormEvent) {
     e.preventDefault();
+    // Never send leftover artist/title/lyrics from a previous song unless
+    // the user explicitly opened manual mode for this run.
     runAnalyze({
       url,
-      artist: artist || undefined,
-      title: title || undefined,
-      lyrics: manualLyrics.trim() || undefined,
+      artist: showManual && artist.trim() ? artist.trim() : undefined,
+      title: showManual && title.trim() ? title.trim() : undefined,
+      lyrics:
+        showManual && manualLyrics.trim() ? manualLyrics.trim() : undefined,
     });
   }
 
   return (
-    <div className="mx-auto flex w-full max-w-6xl flex-col gap-10 px-4 pb-20 pt-8 sm:px-6">
-      <header className="hero relative overflow-hidden rounded-2xl px-6 py-10 sm:px-10 sm:py-14">
+    <div className="mx-auto flex w-full max-w-6xl flex-col gap-8 px-4 pb-20 pt-8 sm:px-6">
+      <header className="hero relative overflow-hidden rounded-2xl px-6 py-10 sm:px-10 sm:py-12">
         <div className="hero-glow" aria-hidden />
         <div className="relative z-10 max-w-2xl">
           <p className="font-[family-name:var(--font-display)] text-5xl font-bold tracking-tight text-[var(--ink)] sm:text-6xl">
             FlowBar
           </p>
           <h1 className="mt-3 text-xl font-medium text-[var(--ink)] sm:text-2xl">
-            Hear the bar. See the breath. Write to the beat.
+            Learn bars, breath, rhyme, and flow — from any YouTube track.
           </h1>
-          <p className="mt-3 max-w-lg text-[15px] leading-relaxed text-[var(--ink-muted)]">
-            Paste a YouTube link. We detect the song, pull the lyrics, and map
-            every line onto a 4-beat grid with rhyme + flow schemes — green
-            marks where you can breathe.
+          <p className="mt-3 max-w-xl text-[15px] leading-relaxed text-[var(--ink-muted)]">
+            Paste a link. We pull the lyrics, map each line onto beats 1–4, color
+            the rhymes, mark every open 16th where you can breathe, and explain
+            the schemes in plain English so you can write your own.
           </p>
         </div>
         <div className="hero-wave" aria-hidden />
@@ -101,7 +124,7 @@ export function FlowLab() {
             ) : (
               <Wand2 className="size-4" />
             )}
-            Detect & analyze
+            {result ? "Re-analyze" : "Detect & analyze"}
           </Button>
           <Button
             type="button"
@@ -115,20 +138,24 @@ export function FlowLab() {
           </Button>
         </div>
 
-        <div className="grid gap-3 sm:grid-cols-2">
-          <Input
-            value={artist}
-            onChange={(e) => setArtist(e.target.value)}
-            placeholder="Artist (auto-filled after detect)"
-            aria-label="Artist"
-          />
-          <Input
-            value={title}
-            onChange={(e) => setTitle(e.target.value)}
-            placeholder="Song title (auto-filled after detect)"
-            aria-label="Song title"
-          />
-        </div>
+        {(result || showManual) && (
+          <div className="grid gap-3 sm:grid-cols-2">
+            <Input
+              value={artist}
+              onChange={(e) => setArtist(e.target.value)}
+              placeholder="Artist"
+              aria-label="Artist"
+              disabled={!showManual && !!result}
+            />
+            <Input
+              value={title}
+              onChange={(e) => setTitle(e.target.value)}
+              placeholder="Song title"
+              aria-label="Song title"
+              disabled={!showManual && !!result}
+            />
+          </div>
+        )}
 
         <div>
           <button
@@ -136,18 +163,32 @@ export function FlowLab() {
             className="text-sm font-medium text-[var(--accent-ink)] underline-offset-4 hover:underline"
             onClick={() => setShowManual((v) => !v)}
           >
-            {showManual ? "Hide manual lyrics" : "Paste lyrics manually"}
+            {showManual
+              ? "Using manual overrides (click to hide)"
+              : "Fix artist / title / paste lyrics manually"}
           </button>
           {showManual && (
-            <textarea
-              value={manualLyrics}
-              onChange={(e) => setManualLyrics(e.target.value)}
-              rows={8}
-              placeholder="One lyric line per bar…"
-              className="mt-2 w-full rounded-lg border border-[var(--ink-line)] bg-[var(--sheet)] p-3 font-mono text-sm outline-none ring-offset-background focus-visible:ring-2 focus-visible:ring-[var(--ring)]"
-            />
+            <div className="mt-2 space-y-2">
+              <p className="text-xs text-[var(--ink-muted)]">
+                Manual fields are only sent when this panel is open — so a new
+                YouTube link always re-detects cleanly.
+              </p>
+              <textarea
+                value={manualLyrics}
+                onChange={(e) => setManualLyrics(e.target.value)}
+                rows={8}
+                placeholder="One lyric line per bar…"
+                className="w-full rounded-lg border border-[var(--ink-line)] bg-[var(--sheet)] p-3 font-mono text-sm outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring)]"
+              />
+            </div>
           )}
         </div>
+
+        {pending && (
+          <div className="rounded-lg border border-[var(--ink-line)] bg-[var(--sheet)] px-4 py-3 text-sm text-[var(--ink-muted)]">
+            Detecting song & building your lesson…
+          </div>
+        )}
 
         {error && (
           <div
@@ -159,12 +200,14 @@ export function FlowLab() {
         )}
       </form>
 
+      {!result && !pending && <LearnPrimer />}
+
       {result && (
-        <div className="space-y-8 animate-in fade-in duration-500">
+        <div key={result.analyzeId} className="space-y-8 animate-in">
           <div className="flex flex-wrap items-end justify-between gap-3">
             <div>
               <p className="text-sm uppercase tracking-[0.14em] text-[var(--ink-muted)]">
-                Detected track
+                {result.isDemo ? "Practice lesson" : "Detected track"}
               </p>
               <h2 className="font-[family-name:var(--font-display)] text-3xl font-bold text-[var(--ink)]">
                 {result.artist}{" "}
@@ -173,7 +216,7 @@ export function FlowLab() {
               </h2>
               <p className="mt-1 text-xs text-[var(--ink-muted)]">
                 Lyrics via {result.lyricsSource} · {result.bars.length} bars ·
-                video “{result.videoTitle}”
+                rhyme vibe: {result.rhymeAnalysis.dominantName}
               </p>
             </div>
             <Button
@@ -195,12 +238,19 @@ export function FlowLab() {
           </div>
 
           {result.isDemo || !result.videoId ? (
-            <BeatMetronome />
+            <div className="space-y-2">
+              <BeatMetronome />
+              <p className="text-xs text-[var(--ink-muted)]">
+                Demo uses a metronome. Paste any YouTube link above and hit
+                Re-analyze for a real embedded player.
+              </p>
+            </div>
           ) : (
-            <YoutubePlayer videoId={result.videoId} />
+            <YoutubePlayer
+              videoId={result.videoId}
+              instanceKey={result.analyzeId}
+            />
           )}
-
-          <SchemePanels result={result} />
 
           <div className="w-full space-y-4">
             <div
@@ -208,42 +258,37 @@ export function FlowLab() {
               aria-label="Results view"
               className="flex flex-wrap gap-2"
             >
-              <button
-                type="button"
-                id="view-grid"
-                role="tab"
-                aria-selected={view === "grid"}
-                className={cn(
-                  "min-h-11 min-w-[9rem] rounded-lg border px-5 py-2.5 text-sm font-semibold transition-colors",
-                  view === "grid"
-                    ? "border-[var(--accent-ink)] bg-[var(--accent-ink)] text-white"
-                    : "border-[var(--ink-line)] bg-[var(--sheet)] text-[var(--ink)] hover:border-[var(--accent-ink)]",
-                )}
-                onClick={() => setView("grid")}
-              >
-                Beat grid
-              </button>
-              <button
-                type="button"
-                id="view-lyrics"
-                role="tab"
-                aria-selected={view === "lyrics"}
-                className={cn(
-                  "min-h-11 min-w-[9rem] rounded-lg border px-5 py-2.5 text-sm font-semibold transition-colors",
-                  view === "lyrics"
-                    ? "border-[var(--accent-ink)] bg-[var(--accent-ink)] text-white"
-                    : "border-[var(--ink-line)] bg-[var(--sheet)] text-[var(--ink)] hover:border-[var(--accent-ink)]",
-                )}
-                onClick={() => setView("lyrics")}
-              >
-                Lyrics + breath
-              </button>
+              {(
+                [
+                  ["grid", "Beat grid"],
+                  ["lyrics", "Lyrics + breath"],
+                  ["learn", "Rhyme & flow lesson"],
+                ] as const
+              ).map(([id, label]) => (
+                <button
+                  key={id}
+                  type="button"
+                  role="tab"
+                  aria-selected={view === id}
+                  className={cn(
+                    "min-h-11 min-w-[9rem] rounded-lg border px-5 py-2.5 text-sm font-semibold transition-colors",
+                    view === id
+                      ? "border-[var(--accent-ink)] bg-[var(--accent-ink)] text-white"
+                      : "border-[var(--ink-line)] bg-[var(--sheet)] text-[var(--ink)] hover:border-[var(--accent-ink)]",
+                  )}
+                  onClick={() => setView(id)}
+                >
+                  {label}
+                </button>
+              ))}
             </div>
-            {view === "grid" ? (
+
+            {view === "grid" && (
               <div id="panel-grid">
                 <BarTable bars={result.bars} />
               </div>
-            ) : (
+            )}
+            {view === "lyrics" && (
               <div
                 id="panel-lyrics"
                 className="rounded-xl border border-[var(--ink-line)] bg-[var(--sheet)] p-4 sm:p-6"
@@ -251,26 +296,9 @@ export function FlowLab() {
                 <LyricsPanel bars={result.bars} />
               </div>
             )}
+            {view === "learn" && <TeachPanels result={result} />}
           </div>
         </div>
-      )}
-
-      {!result && !pending && (
-        <section className="rounded-xl border border-dashed border-[var(--ink-line)] bg-[var(--sheet)]/70 p-6 text-sm text-[var(--ink-muted)]">
-          <p className="font-medium text-[var(--ink)]">How the grid works</p>
-          <ul className="mt-3 list-disc space-y-1.5 pl-5">
-            <li>Each lyric line becomes one bar (Beat 1–4 + Syllables).</li>
-            <li>
-              Inside a beat: <code>1</code> one syllable, <code>1 &</code> two,{" "}
-              <code>1 & a</code> three, <code>1 e & a</code> four.
-            </li>
-            <li>Empty beats highlight green — that’s your breath room.</li>
-            <li>
-              Rhyme letters and flow patterns teach styles without music theory
-              jargon.
-            </li>
-          </ul>
-        </section>
       )}
     </div>
   );

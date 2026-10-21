@@ -1,30 +1,39 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import YouTube, { type YouTubeEvent, type YouTubePlayer } from "react-youtube";
 import { Button } from "@/components/ui/button";
 import { ExternalLink, Pause, Play, RotateCcw, Square } from "lucide-react";
 
 type Props = {
   videoId: string;
+  /** Change this on every analyze so the iframe remounts cleanly */
+  instanceKey?: string;
 };
 
-export function YoutubePlayer({ videoId }: Props) {
+export function YoutubePlayer({ videoId, instanceKey }: Props) {
   const playerRef = useRef<YouTubePlayer | null>(null);
   const [ready, setReady] = useState(false);
   const [playing, setPlaying] = useState(false);
   const [embedError, setEmbedError] = useState(false);
+  const mountKey = `${videoId}:${instanceKey || "0"}`;
+
+  const origin = useMemo(() => {
+    if (typeof window === "undefined") return "";
+    return window.location.origin;
+  }, []);
 
   useEffect(() => {
     setReady(false);
     setPlaying(false);
     setEmbedError(false);
     playerRef.current = null;
-  }, [videoId]);
+  }, [mountKey]);
 
   const onReady = useCallback((e: YouTubeEvent) => {
     playerRef.current = e.target;
     setReady(true);
+    setEmbedError(false);
   }, []);
 
   const onStateChange = useCallback((e: YouTubeEvent) => {
@@ -36,92 +45,114 @@ export function YoutubePlayer({ videoId }: Props) {
     setReady(false);
   }, []);
 
-  const play = () => playerRef.current?.playVideo();
-  const pause = () => playerRef.current?.pauseVideo();
+  const play = () => {
+    void playerRef.current?.playVideo();
+  };
+  const pause = () => {
+    void playerRef.current?.pauseVideo();
+  };
   const stop = () => {
-    playerRef.current?.stopVideo();
+    void playerRef.current?.stopVideo();
     setPlaying(false);
   };
   const restart = () => {
-    playerRef.current?.seekTo(0, true);
-    playerRef.current?.playVideo();
+    void playerRef.current?.seekTo(0, true);
+    void playerRef.current?.playVideo();
   };
 
   const watchUrl = `https://www.youtube.com/watch?v=${videoId}`;
-
-  if (embedError) {
-    return (
-      <div className="space-y-3">
-        <div className="rounded-xl border border-[var(--ink-line)] bg-[var(--sheet)] p-6">
-          <p className="font-medium text-[var(--ink)]">
-            This video couldn’t be embedded here
-          </p>
-          <p className="mt-1 text-sm text-[var(--ink-muted)]">
-            Open it on YouTube while you read the beat grid — Play/Pause still
-            won’t control an external tab, but the analysis below is ready.
-          </p>
-          <Button asChild variant="outline" className="mt-4 gap-2">
-            <a href={watchUrl} target="_blank" rel="noopener noreferrer">
-              <ExternalLink className="size-4" />
-              Open on YouTube
-            </a>
-          </Button>
-        </div>
-      </div>
-    );
-  }
+  const embedUrl = `https://www.youtube.com/embed/${videoId}?rel=0&modestbranding=1&playsinline=1&enablejsapi=1${
+    origin ? `&origin=${encodeURIComponent(origin)}` : ""
+  }`;
 
   return (
     <div className="space-y-3">
-      <div className="player-frame overflow-hidden rounded-xl border border-[var(--ink-line)] bg-black shadow-[0_20px_50px_-28px_rgba(12,40,36,0.55)]">
-        <YouTube
-          key={videoId}
-          videoId={videoId}
-          className="aspect-video w-full"
-          iframeClassName="h-full w-full"
-          onReady={onReady}
-          onStateChange={onStateChange}
-          onError={onError}
-          opts={{
-            width: "100%",
-            height: "100%",
-            playerVars: {
-              rel: 0,
-              modestbranding: 1,
-              playsinline: 1,
-            },
-          }}
-        />
+      <div className="player-frame overflow-hidden rounded-xl border border-[var(--ink-line)] bg-black shadow-[0_18px_40px_-24px_rgba(22,24,29,0.55)]">
+        {/* Prefer the IFrame API player; fall back to a plain embed if API errors */}
+        {!embedError ? (
+          <YouTube
+            key={mountKey}
+            videoId={videoId}
+            className="aspect-video w-full"
+            iframeClassName="h-full w-full"
+            onReady={onReady}
+            onStateChange={onStateChange}
+            onError={onError}
+            opts={{
+              width: "100%",
+              height: "100%",
+              host: "https://www.youtube.com",
+              playerVars: {
+                rel: 0,
+                modestbranding: 1,
+                playsinline: 1,
+                enablejsapi: 1,
+                origin: origin || undefined,
+                autoplay: 0,
+              },
+            }}
+          />
+        ) : (
+          <iframe
+            key={`fallback-${mountKey}`}
+            src={embedUrl}
+            title="YouTube player"
+            className="aspect-video h-full w-full"
+            allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
+            allowFullScreen
+            referrerPolicy="strict-origin-when-cross-origin"
+          />
+        )}
       </div>
-      <div className="flex flex-wrap gap-2">
-        <Button
-          type="button"
-          onClick={playing ? pause : play}
-          disabled={!ready}
-          className="gap-2"
-        >
-          {playing ? <Pause className="size-4" /> : <Play className="size-4" />}
-          {playing ? "Pause" : "Play"}
-        </Button>
-        <Button
-          type="button"
-          variant="outline"
-          onClick={stop}
-          disabled={!ready}
-          className="gap-2"
-        >
-          <Square className="size-4" />
-          Stop
-        </Button>
-        <Button
-          type="button"
-          variant="outline"
-          onClick={restart}
-          disabled={!ready}
-          className="gap-2"
-        >
-          <RotateCcw className="size-4" />
-          Restart
+
+      <div className="flex flex-wrap items-center gap-2">
+        {!embedError ? (
+          <>
+            <Button
+              type="button"
+              onClick={playing ? pause : play}
+              disabled={!ready}
+              className="gap-2"
+            >
+              {playing ? (
+                <Pause className="size-4" />
+              ) : (
+                <Play className="size-4" />
+              )}
+              {playing ? "Pause" : "Play"}
+            </Button>
+            <Button
+              type="button"
+              variant="outline"
+              onClick={stop}
+              disabled={!ready}
+              className="gap-2"
+            >
+              <Square className="size-4" />
+              Stop
+            </Button>
+            <Button
+              type="button"
+              variant="outline"
+              onClick={restart}
+              disabled={!ready}
+              className="gap-2"
+            >
+              <RotateCcw className="size-4" />
+              Restart
+            </Button>
+          </>
+        ) : (
+          <p className="text-sm text-[var(--ink-muted)]">
+            Using basic embed controls inside the player. API controls unavailable
+            for this video in this browser.
+          </p>
+        )}
+        <Button asChild variant="outline" className="gap-2 sm:ml-auto">
+          <a href={watchUrl} target="_blank" rel="noopener noreferrer">
+            <ExternalLink className="size-4" />
+            Open on YouTube
+          </a>
         </Button>
       </div>
     </div>

@@ -1,14 +1,14 @@
 import type { Metadata } from "next";
-import { DM_Sans, JetBrains_Mono, Syne } from "next/font/google";
+import { JetBrains_Mono, Sora } from "next/font/google";
 import "./globals.css";
 
-const display = Syne({
+const display = Sora({
   variable: "--font-display",
   subsets: ["latin"],
   weight: ["600", "700", "800"],
 });
 
-const body = DM_Sans({
+const body = Sora({
   variable: "--font-body",
   subsets: ["latin"],
   weight: ["400", "500", "600", "700"],
@@ -21,9 +21,9 @@ const mono = JetBrains_Mono({
 });
 
 export const metadata: Metadata = {
-  title: "FlowBar — Lyrics to the beat",
+  title: "FlowBar — Learn to write to the beat",
   description:
-    "Paste a YouTube link to detect a song, fetch lyrics, and map them onto a 4-beat bar grid with rhyme and flow schemes for beginners.",
+    "Paste a YouTube link to detect a song, fetch lyrics, color rhymes, mark breath room, and learn flow schemes in plain English.",
 };
 
 export default function RootLayout({

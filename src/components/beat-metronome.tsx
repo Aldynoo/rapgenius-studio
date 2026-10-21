@@ -113,9 +113,9 @@ export function BeatMetronome({ bpm = 86 }: Props) {
                 "flex aspect-[4/3] items-center justify-center rounded-lg border text-2xl font-bold transition-all duration-100",
                 beat === n
                   ? n === 1
-                    ? "scale-[1.03] border-[var(--breath-deep)] bg-[var(--breath)] text-[var(--breath-ink)] shadow-[0_0_0_3px_rgba(61,204,122,0.35)]"
+                    ? "scale-[1.03] border-[var(--breath-deep)] bg-[var(--breath)] text-[var(--breath-ink)] shadow-[0_0_0_3px_rgba(56,189,248,0.4)]"
                     : "scale-[1.03] border-[var(--accent-ink)] bg-[var(--accent-soft)] text-[var(--accent-ink)]"
-                  : "border-[var(--ink-line)] bg-white/50 text-[var(--ink-muted)]",
+                  : "border-[var(--ink-line)] bg-white text-[var(--ink-muted)]",
               )}
             >
               {n}

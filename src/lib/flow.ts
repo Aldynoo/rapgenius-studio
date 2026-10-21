@@ -13,12 +13,24 @@ function patternFamily(pattern: string): string {
   const max = Math.max(...parts);
   const minSung = Math.min(...parts.filter((n) => n > 0), 99);
 
-  if (zeros >= 2) return "R"; // roomy / breathy
-  if (zeros === 1) return "S"; // syncopated / space on one beat
-  if (max >= 4 && minSung <= 1) return "C"; // contrast / punchy
-  if (parts.every((n) => n >= 2 && n <= 3)) return "E"; // even
-  if (max >= 4) return "D"; // dense
-  return "B"; // balanced default
+  if (zeros >= 2) return "R";
+  if (zeros === 1) return "S";
+  if (max >= 4 && minSung <= 1) return "C";
+  if (parts.every((n) => n >= 2 && n <= 3)) return "E";
+  if (max >= 4) return "D";
+  return "B";
+}
+
+function feelForPattern(pattern: string): string {
+  const parts = pattern.split("-").map(Number);
+  const zeros = parts.filter((n) => n === 0).length;
+  if (zeros >= 2) return "Breathy / spacey — lots of rest to inhale";
+  if (zeros === 1) return "Syncopated — one beat is open on purpose";
+  if (parts.every((n) => n === 2)) return "Straight eighths — steady 1 & pocket";
+  if (parts.every((n) => n === 3)) return "Triplet-ish — rolling 1 & a feel";
+  if (parts.every((n) => n === 4)) return "Sixteenth run — rapid-fire packed bar";
+  if (Math.max(...parts) >= 4) return "Punchy contrast — dense hits next to lighter beats";
+  return "Conversational pocket — natural speech rhythm";
 }
 
 export function buildFlowSummary(bars: BarRow[]): FlowSummary {
@@ -30,7 +42,6 @@ export function buildFlowSummary(bars: BarRow[]): FlowSummary {
     familyLetters.push(patternFamily(bar.flowPattern));
   }
 
-  // Collapse consecutive same family into scheme chunks of 4
   const map = new Map<string, string>();
   let next = 0;
   const alphabet = "ABCDEFGHIJKLMNOPQRSTUVWXYZ";
@@ -57,7 +68,27 @@ export function buildFlowSummary(bars: BarRow[]): FlowSummary {
       : bars.reduce((s, b) => s + b.totalSyllables, 0) / bars.length;
 
   const density = densityLabel(avg);
-  const styleHints = styleHintsFor(density, dominantPattern, bars);
+  const dominantFeel = feelForPattern(dominantPattern);
+
+  const writeDrills = [
+    `Copy the dominant pocket (${dominantPattern}): write a new bar with that many syllables on beats 1–4.`,
+    "Flip it: take one bar and move its last words earlier so Beat 4 becomes open breath.",
+    "Style swap: rewrite the same words as 2-2-2-2 (straight), then as 4-0-4-0 (bounce).",
+    "Breath drill: speak the line out loud and only inhale on sky-blue open slots.",
+  ];
+
+  const styleHints = [
+    `Numbers like ${dominantPattern} mean syllables on Beat 1, 2, 3, then 4.`,
+    `Inside a beat: 1 = one hit · 1 & = two · 1 & a = three · 1 e & a = four sixteenths.`,
+    `Feel of this song’s main pocket: ${dominantFeel}.`,
+    density === "sparse"
+      ? "Sparse bars leave sky-blue rest — melodic and clear for beginners."
+      : density === "balanced"
+        ? "Balanced density (~8–10 syllables/bar) is the safest beginner pocket."
+        : density === "dense"
+          ? "Dense bars feel double-time — slow practice, then speed up."
+          : "Packed bars are advanced rapid-fire — steal breath on every open 16th.",
+  ];
 
   return {
     scheme: chunks.join(" / ") || "—",
@@ -66,66 +97,20 @@ export function buildFlowSummary(bars: BarRow[]): FlowSummary {
     density,
     styleHints,
     patternCounts,
+    dominantFeel,
+    writeDrills,
   };
 }
 
-function styleHintsFor(
-  density: FlowSummary["density"],
-  dominant: string,
-  bars: BarRow[],
-): string[] {
-  const hints: string[] = [];
-  hints.push(
-    `Flow pattern numbers are syllables on Beat 1–4 (e.g. ${dominant} means that many syllables per beat).`,
-  );
-  hints.push(
-    `Subdivision labels: 1 = one hit · 1 & = two · 1 & a = three · 1 e & a = four sixteenths.`,
-  );
-
-  if (density === "sparse") {
-    hints.push(
-      "Sparse bars leave green breath room — great for melodic singing or pausing before a punchline.",
-    );
-  } else if (density === "balanced") {
-    hints.push(
-      "Balanced density (~8–10 syllables/bar) is a solid beginner pocket: clear, not rushed.",
-    );
-  } else if (density === "dense") {
-    hints.push(
-      "Dense bars feel like double-time pockets — practice slowly, then lock to the metronome.",
-    );
-  } else {
-    hints.push(
-      "Packed bars are advanced rapid-fire. Keep consonants crisp; steal breath on green rests.",
-    );
-  }
-
-  const breathBars = bars.filter((b) => b.trailingBreathBeats > 0).length;
-  if (breathBars > bars.length * 0.3) {
-    hints.push(
-      "Many bars end with green rest beats — write short phrases and land early so the next bar hits clean.",
-    );
-  }
-
-  const even = bars.filter((b) => b.flowPattern === "2-2-2-2" || b.flowPattern === "3-3-3-3").length;
-  if (even > 3) {
-    hints.push(
-      "Even patterns (2-2-2-2 / 3-3-3-3) feel straight. Break one beat to 0 or 4 for syncopation.",
-    );
-  }
-
-  return hints;
-}
-
 export function beginnerGuideTips(
-  rhymeScheme: string,
+  rhymeName: string,
   flow: FlowSummary,
 ): string[] {
   return [
-    "Each lyric line ≈ one 4-beat bar. Tap 1-2-3-4 while you read the table.",
-    `Rhyme scheme: ${rhymeScheme || "—"}. Match letters to hear the pattern.`,
+    "Each lyric line ≈ one 4-beat bar. Tap 1-2-3-4 while you read the grid.",
+    `Rhyme vibe: ${rhymeName}. Same color / letter = endings that rhyme.`,
     `Flow density is ${flow.density} (avg ${flow.avgSyllablesPerBar} syllables/bar).`,
-    "Green cells = breath room. Inhale there so you never run out of air mid-bar.",
-    "Try rewriting one bar with a different pattern (e.g. swap 2-2-2-2 → 4-0-4-0) to feel a new style.",
+    "Sky-blue marks breath room — even a free “&” or “e” is a place to steal air.",
+    "Learn by rewriting: keep the topic, change only the rhyme map or the syllable pocket.",
   ];
 }

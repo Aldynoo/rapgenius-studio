@@ -3,6 +3,7 @@
 import { useState } from "react";
 import type { BarRow } from "@/lib/types";
 import { cn } from "@/lib/utils";
+import { rhymeSoftStyle, rhymeStyle } from "@/lib/rhyme-colors";
 import { Button } from "@/components/ui/button";
 
 type Props = {
@@ -22,12 +23,13 @@ export function BarTable({ bars }: Props) {
     );
   }
 
-  const visible = showAll || bars.length <= PREVIEW ? bars : bars.slice(0, PREVIEW);
+  const visible =
+    showAll || bars.length <= PREVIEW ? bars : bars.slice(0, PREVIEW);
 
   return (
     <div className="space-y-3">
-      <div className="overflow-x-auto rounded-xl border border-[var(--ink-line)] bg-[var(--sheet)] shadow-[inset_0_1px_0_rgba(255,255,255,0.4)]">
-        <table className="w-full min-w-[720px] border-collapse text-left font-mono text-sm">
+      <div className="overflow-x-auto rounded-xl border border-[var(--ink-line)] bg-[var(--sheet)]">
+        <table className="w-full min-w-[860px] border-collapse text-left font-mono text-sm">
           <thead>
             <tr className="bg-[var(--sheet-head)] text-[var(--ink)]">
               <th className="sticky left-0 z-10 bg-[var(--sheet-head)] px-3 py-2.5 text-xs font-semibold tracking-wide">
@@ -71,27 +73,46 @@ export function BarTable({ bars }: Props) {
                     className={cn(
                       "px-2 py-2 align-top",
                       beat.isBreath && "breath-cell",
+                      !beat.isBreath && beat.hasBreathRoom && "breath-partial",
                     )}
                   >
-                    <div className="flex flex-col gap-1">
-                      <span
-                        className={cn(
-                          "inline-flex w-fit rounded px-1.5 py-0.5 text-[11px] font-semibold tracking-tight",
-                          beat.isBreath
-                            ? "bg-[var(--breath-deep)]/20 text-[var(--breath-ink)]"
-                            : "bg-[var(--ink)]/8 text-[var(--ink)]",
-                        )}
-                      >
+                    <div className="flex flex-col gap-1.5">
+                      <span className="inline-flex w-fit rounded px-1.5 py-0.5 text-[11px] font-semibold tracking-tight bg-[var(--ink)]/8 text-[var(--ink)]">
                         {beat.label}
                       </span>
+                      <div className="flex flex-wrap gap-0.5">
+                        {beat.slots.map((slot) => (
+                          <span
+                            key={slot.name}
+                            className={cn(
+                              "slot-chip",
+                              slot.filled ? "filled" : "open",
+                            )}
+                            title={
+                              slot.filled
+                                ? `Syllable on “${slot.name}”`
+                                : `Open “${slot.name}” — breath / rest`
+                            }
+                          >
+                            {slot.name}
+                          </span>
+                        ))}
+                      </div>
                       {beat.isBreath ? (
                         <span className="text-xs font-medium text-[var(--breath-ink)]">
-                          {beat.breathLabel || "breath"}
+                          {beat.breathLabel || "full beat breath"}
                         </span>
                       ) : (
-                        <span className="text-[13px] leading-snug text-[var(--ink)]">
-                          {beat.words.join(" ")}
-                        </span>
+                        <>
+                          <span className="text-[13px] leading-snug text-[var(--ink)]">
+                            {beat.words.join(" ")}
+                          </span>
+                          {beat.hasBreathRoom && (
+                            <span className="text-[11px] font-medium text-[var(--breath-ink)]">
+                              {beat.breathLabel}
+                            </span>
+                          )}
+                        </>
                       )}
                     </div>
                   </td>
@@ -100,9 +121,20 @@ export function BarTable({ bars }: Props) {
                   {bar.totalSyllables}
                 </td>
                 <td className="px-3 py-2 align-top">
-                  <span className="inline-flex size-7 items-center justify-center rounded-md bg-[var(--accent-soft)] text-xs font-bold text-[var(--accent-ink)]">
-                    {bar.rhymeLetter}
-                  </span>
+                  <div className="flex flex-col items-start gap-1">
+                    <span
+                      className="inline-flex size-7 items-center justify-center rounded-md text-xs font-bold"
+                      style={rhymeStyle(bar.rhymeLetter)}
+                    >
+                      {bar.rhymeLetter}
+                    </span>
+                    <span
+                      className="rounded px-1.5 py-0.5 text-[11px] font-semibold"
+                      style={rhymeSoftStyle(bar.rhymeLetter)}
+                    >
+                      {bar.endWord.replace(/[^\w']/g, "") || "—"}
+                    </span>
+                  </div>
                 </td>
                 <td className="px-3 py-2 align-top text-xs tabular-nums text-[var(--ink-muted)]">
                   {bar.flowPattern}
@@ -111,10 +143,10 @@ export function BarTable({ bars }: Props) {
             ))}
           </tbody>
         </table>
-        <div className="border-t border-[var(--ink-line)] bg-[var(--sheet-head)]/60 px-3 py-2 text-xs text-[var(--ink-muted)]">
-          Green cells = breath room. Labels show how syllables sit inside each
-          beat: <strong>1</strong> · <strong>1 &</strong> ·{" "}
-          <strong>1 & a</strong> · <strong>1 e & a</strong>
+        <div className="border-t border-[var(--ink-line)] bg-[var(--sheet-head)]/70 px-3 py-2 text-xs text-[var(--ink-muted)]">
+          Sky-blue chips (<strong>e</strong>, <strong>&</strong>,{" "}
+          <strong>a</strong>, or a whole beat) = breath room. Packed chips = sung
+          sixteenths. Colored end-words share a rhyme.
         </div>
       </div>
       {bars.length > PREVIEW && (
@@ -124,9 +156,7 @@ export function BarTable({ bars }: Props) {
           size="sm"
           onClick={() => setShowAll((v) => !v)}
         >
-          {showAll
-            ? "Show first 16 bars"
-            : `Show all ${bars.length} bars`}
+          {showAll ? "Show first 16 bars" : `Show all ${bars.length} bars`}
         </Button>
       )}
     </div>

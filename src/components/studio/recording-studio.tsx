@@ -1,0 +1,328 @@
+"use client";
+
+import { useEffect, useRef, useState } from "react";
+import { useStudio } from "@/lib/project-store";
+import { WaveformCanvas } from "@/components/studio/waveform";
+import { Button } from "@/components/ui/button";
+import { PlannedNote } from "@/components/studio/planned";
+import { Mic, Square, Play, Pause, Circle } from "lucide-react";
+
+export function RecordingStudioView() {
+  const analysis = useStudio((s) => s.beatAnalysis);
+  const beatUrl = useStudio((s) => s.beatObjectUrl);
+  const takes = useStudio((s) => s.takes);
+  const addTake = useStudio((s) => s.addTake);
+
+  const [permission, setPermission] = useState<"unknown" | "ok" | "denied">(
+    "unknown",
+  );
+  const [recording, setRecording] = useState(false);
+  const [counting, setCounting] = useState(false);
+  const [level, setLevel] = useState(0);
+  const [beatVol, setBeatVol] = useState(0.7);
+  const [playingTake, setPlayingTake] = useState<string | null>(null);
+  const [compSelection, setCompSelection] = useState<Record<number, string>>(
+    {},
+  );
+
+  const mediaRef = useRef<MediaRecorder | null>(null);
+  const chunksRef = useRef<Blob[]>([]);
+  const streamRef = useRef<MediaStream | null>(null);
+  const beatAudioRef = useRef<HTMLAudioElement | null>(null);
+  const takeAudioRef = useRef<HTMLAudioElement | null>(null);
+  const meterRaf = useRef(0);
+  const analyserRef = useRef<AnalyserNode | null>(null);
+  const audioCtxRef = useRef<AudioContext | null>(null);
+
+  useEffect(() => {
+    return () => {
+      cancelAnimationFrame(meterRaf.current);
+      streamRef.current?.getTracks().forEach((t) => t.stop());
+      void audioCtxRef.current?.close();
+    };
+  }, []);
+
+  const armMic = async () => {
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({
+        audio: {
+          echoCancellation: false,
+          noiseSuppression: false,
+          autoGainControl: false,
+        },
+      });
+      streamRef.current = stream;
+      setPermission("ok");
+      const ctx = new AudioContext();
+      audioCtxRef.current = ctx;
+      const source = ctx.createMediaStreamSource(stream);
+      const analyser = ctx.createAnalyser();
+      analyser.fftSize = 2048;
+      source.connect(analyser);
+      analyserRef.current = analyser;
+      const data = new Uint8Array(analyser.fftSize);
+      const loop = () => {
+        analyser.getByteTimeDomainData(data);
+        let sum = 0;
+        for (let i = 0; i < data.length; i++) {
+          const v = (data[i] - 128) / 128;
+          sum += v * v;
+        }
+        setLevel(Math.sqrt(sum / data.length));
+        meterRaf.current = requestAnimationFrame(loop);
+      };
+      loop();
+    } catch {
+      setPermission("denied");
+    }
+  };
+
+  const countInClicks = async () => {
+    const ctx = audioCtxRef.current || new AudioContext();
+    audioCtxRef.current = ctx;
+    const bpm = analysis?.bpm || 90;
+    const interval = 60 / bpm;
+    const now = ctx.currentTime + 0.05;
+    for (let i = 0; i < 4; i++) {
+      const o = ctx.createOscillator();
+      const g = ctx.createGain();
+      o.frequency.value = i === 0 ? 1000 : 700;
+      o.type = "square";
+      g.gain.value = 0.07;
+      g.gain.exponentialRampToValueAtTime(0.0001, now + i * interval + 0.05);
+      o.connect(g);
+      g.connect(ctx.destination);
+      o.start(now + i * interval);
+      o.stop(now + i * interval + 0.06);
+    }
+    await new Promise((r) => setTimeout(r, 4 * interval * 1000));
+  };
+
+  const startRec = async () => {
+    if (!streamRef.current) await armMic();
+    if (!streamRef.current) return;
+    setCounting(true);
+    await countInClicks();
+    setCounting(false);
+
+    chunksRef.current = [];
+    const rec = new MediaRecorder(streamRef.current);
+    mediaRef.current = rec;
+    rec.ondataavailable = (e) => {
+      if (e.data.size) chunksRef.current.push(e.data);
+    };
+    rec.onstop = () => {
+      const blob = new Blob(chunksRef.current, { type: "audio/webm" });
+      const url = URL.createObjectURL(blob);
+      addTake({
+        id: `take_${Date.now()}`,
+        name: `Take ${takes.length + 1}`,
+        createdAt: Date.now(),
+        durationSec: 0,
+        objectUrl: url,
+      });
+      setRecording(false);
+      beatAudioRef.current?.pause();
+    };
+    rec.start();
+    setRecording(true);
+    if (beatUrl && beatAudioRef.current) {
+      beatAudioRef.current.currentTime = 0;
+      beatAudioRef.current.volume = beatVol;
+      void beatAudioRef.current.play();
+    }
+  };
+
+  const stopRec = () => {
+    mediaRef.current?.stop();
+  };
+
+  return (
+    <div className="space-y-5">
+      <header>
+        <h1 className="panel-title text-2xl">Recording Studio</h1>
+        <p className="mt-1 text-sm text-[var(--ink-muted)]">
+          Multitrack session: instrumental under your mic. Count-in, gain meter,
+          takes list. Comping picks best bars from takes (manual for now).
+        </p>
+      </header>
+
+      <div className="panel space-y-4 p-4">
+        <div className="flex flex-wrap items-center gap-3">
+          {permission !== "ok" ? (
+            <Button
+              onClick={armMic}
+              className="bg-[var(--amber)] text-[var(--primary-foreground)]"
+            >
+              <Mic className="mr-1.5 h-4 w-4" />
+              Enable microphone
+            </Button>
+          ) : recording ? (
+            <Button onClick={stopRec} variant="destructive">
+              <Square className="mr-1.5 h-4 w-4" />
+              Stop
+            </Button>
+          ) : (
+            <Button
+              onClick={startRec}
+              disabled={counting}
+              className="bg-[var(--red)] text-white hover:bg-[#e04848]"
+            >
+              <Circle className="mr-1.5 h-4 w-4 fill-current" />
+              {counting ? "Count-in…" : "Record (4-beat count-in)"}
+            </Button>
+          )}
+          {permission === "denied" && (
+            <span className="text-sm text-[var(--red)]">
+              Mic permission denied — allow access in the browser.
+            </span>
+          )}
+        </div>
+
+        <div>
+          <div className="mb-1 text-[10px] font-semibold uppercase tracking-wider text-[var(--ink-muted)]">
+            Input level
+          </div>
+          <div className="h-2 overflow-hidden rounded-full bg-[var(--bg-deep)]">
+            <div
+              className="h-full rounded-full bg-[var(--green)] transition-[width] duration-75"
+              style={{ width: `${Math.min(100, level * 280)}%` }}
+            />
+          </div>
+        </div>
+
+        {analysis && beatUrl && (
+          <div>
+            <div className="mb-1 flex items-center justify-between text-[10px] font-semibold uppercase tracking-wider text-[var(--ink-muted)]">
+              <span>Instrumental</span>
+              <label className="flex items-center gap-2 font-normal normal-case tracking-normal">
+                Beat vol
+                <input
+                  type="range"
+                  min={0}
+                  max={1}
+                  step={0.05}
+                  value={beatVol}
+                  onChange={(e) => {
+                    const v = Number(e.target.value);
+                    setBeatVol(v);
+                    if (beatAudioRef.current) beatAudioRef.current.volume = v;
+                  }}
+                />
+              </label>
+            </div>
+            <WaveformCanvas
+              peaks={analysis.peaks}
+              beatTimes={analysis.beatTimes}
+              durationSec={analysis.durationSec}
+              height={72}
+            />
+            <audio ref={beatAudioRef} src={beatUrl} preload="auto" />
+          </div>
+        )}
+
+        {!analysis && (
+          <p className="text-sm text-[var(--ink-muted)]">
+            Load a beat in Beat Analyzer to hear the instrumental under your take.
+          </p>
+        )}
+      </div>
+
+      <div className="panel p-4">
+        <div className="panel-title text-base">Takes</div>
+        {takes.length === 0 && (
+          <p className="mt-2 text-sm text-[var(--ink-muted)]">
+            No takes yet. Record your first pass.
+          </p>
+        )}
+        <ul className="mt-3 space-y-2">
+          {takes.map((t) => (
+            <li
+              key={t.id}
+              className="flex flex-wrap items-center gap-2 rounded-lg bg-[var(--bg-elevated)] px-3 py-2"
+            >
+              <span className="text-sm font-medium">{t.name}</span>
+              <span className="text-[11px] text-[var(--ink-muted)]">
+                {new Date(t.createdAt).toLocaleTimeString("sl-SI", {
+                  timeZone: "Europe/Ljubljana",
+                  hour: "2-digit",
+                  minute: "2-digit",
+                  second: "2-digit",
+                })}{" "}
+                (Europe/Ljubljana)
+              </span>
+              {t.objectUrl && (
+                <Button
+                  size="sm"
+                  variant="outline"
+                  onClick={() => {
+                    if (playingTake === t.id) {
+                      takeAudioRef.current?.pause();
+                      setPlayingTake(null);
+                      return;
+                    }
+                    if (!takeAudioRef.current) {
+                      takeAudioRef.current = new Audio();
+                    }
+                    takeAudioRef.current.src = t.objectUrl!;
+                    void takeAudioRef.current.play();
+                    setPlayingTake(t.id);
+                    takeAudioRef.current.onended = () => setPlayingTake(null);
+                  }}
+                >
+                  {playingTake === t.id ? (
+                    <Pause className="h-3.5 w-3.5" />
+                  ) : (
+                    <Play className="h-3.5 w-3.5" />
+                  )}
+                </Button>
+              )}
+            </li>
+          ))}
+        </ul>
+      </div>
+
+      <div className="panel p-4">
+        <div className="panel-title text-base">Best bar selector (comp)</div>
+        <p className="mt-1 text-xs text-[var(--ink-muted)]">
+          Pick which take wins each bar. Export of the stitched audio needs
+          OfflineAudioBuffer splicing — structure is ready.
+        </p>
+        <div className="mt-3 space-y-2">
+          {[0, 1, 2, 3].map((bar) => (
+            <div key={bar} className="flex flex-wrap items-center gap-2 text-sm">
+              <span className="w-16 font-mono text-[var(--ink-muted)]">
+                Bar {bar + 1}
+              </span>
+              {takes.length === 0 && (
+                <span className="text-xs text-[var(--ink-muted)]">—</span>
+              )}
+              {takes.map((t) => (
+                <button
+                  key={t.id}
+                  type="button"
+                  onClick={() =>
+                    setCompSelection((s) => ({ ...s, [bar]: t.id }))
+                  }
+                  className={
+                    compSelection[bar] === t.id
+                      ? "rounded-md bg-[var(--amber-soft)] px-2 py-1 text-[var(--amber)]"
+                      : "rounded-md bg-[var(--bg-elevated)] px-2 py-1 text-[var(--ink-muted)]"
+                  }
+                >
+                  {t.name}
+                </button>
+              ))}
+            </div>
+          ))}
+        </div>
+      </div>
+
+      <PlannedNote>
+        Real-time syllable timing vs grid, latency calibration UI, EQ/comp/reverb,
+        and WAV export of comps are Phase 5+. Takes are real MediaRecorder
+        captures stored as session object URLs.
+      </PlannedNote>
+    </div>
+  );
+}

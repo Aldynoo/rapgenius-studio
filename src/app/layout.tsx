@@ -1,14 +1,14 @@
 import type { Metadata } from "next";
-import { JetBrains_Mono, Sora } from "next/font/google";
+import { JetBrains_Mono, Syne, DM_Sans } from "next/font/google";
 import "./globals.css";
 
-const display = Sora({
+const display = Syne({
   variable: "--font-display",
   subsets: ["latin"],
   weight: ["600", "700", "800"],
 });
 
-const body = Sora({
+const body = DM_Sans({
   variable: "--font-body",
   subsets: ["latin"],
   weight: ["400", "500", "600", "700"],
@@ -21,9 +21,9 @@ const mono = JetBrains_Mono({
 });
 
 export const metadata: Metadata = {
-  title: "FlowBar — Learn to write to the beat",
+  title: "RapGenius AI Studio — AI Rap Coach & Performance Lab",
   description:
-    "Paste a YouTube link to detect a song, fetch lyrics, color rhymes, mark breath room, and learn flow schemes in plain English.",
+    "Upload beats, write bars, audition flow arrangements, map breaths, and record takes. Commercial-grade rap coaching grounded in real audio analysis.",
 };
 
 export default function RootLayout({
@@ -32,7 +32,7 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="en">
+    <html lang="en" className="dark">
       <body
         className={`${display.variable} ${body.variable} ${mono.variable} antialiased`}
       >

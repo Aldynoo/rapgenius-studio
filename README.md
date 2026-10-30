@@ -1,17 +1,8 @@
-# FlowBar
+# RapGenius AI Studio
 
-Paste a YouTube link → play the song **inside the app** → watch the beat flash → learn how to write in the pocket.
+Commercial-grade AI rap coach & performance lab: upload an instrumental, write lyrics, audition better flows (**Show Me How To Flow**), map breaths, and record takes — with analysis grounded in Web Audio + lyric engines, not invented scores.
 
-## What you see
-
-- **Embedded YouTube** with Play / Pause / Stop / Restart (time-synced)
-- **Yellow pulse** on Beat 1–4 and the little `1 e & a` slots as the song moves
-- **Bold** words = strong downbeats
-- **Sky BREATH badges** = inhale room (full beat or open `e` / `&` / `a`)
-- **Colored words inside the lyrics** = rhymes (same color = they rhyme)
-- **Write on beat** tab = drills for straight / roll / bounce pockets
-
-## Run
+## Run locally
 
 ```bash
 npm install
@@ -20,9 +11,30 @@ npm run dev
 
 Open [http://127.0.0.1:43127](http://127.0.0.1:43127).
 
-## Tips
+## What’s real in this build
 
-1. Prefer uploads that allow embedding (official audio / lyric videos work best).
-2. When lyrics are synced (LRCLIB), the yellow row follows the song automatically.
-3. Tweak **BPM** if the pulse drifts on unsynced tracks.
-4. Use **Try demo** to feel the yellow beat flash without a link.
+| Area | Behavior |
+|------|----------|
+| **Beat Analyzer** | MP3/WAV decode, onset-envelope BPM (autocorrelation), waveform + beat grid, manual BPM, half-time feel |
+| **Lyric Studio** | Bars, syllables (uncensored slang dictionary), rhyme colors, beat-bucket preview, emphasis tips |
+| **Flow Coach** | Six placements per bar + A/B compare + synthetic click/tone audition guides |
+| **Breath Coach** | Full / quick / optional / high-demand markers from density vs BPM |
+| **Recording** | Mic meter, 4-beat count-in, beat under vocals, take list, manual best-bar picker |
+| **Legendary Lab / Practice** | Technical drills (no copyrighted lyrics or voice clones) |
+| **Projects** | localStorage for lyrics/metadata; audio stays in-session |
+
+## Marked planned (honest)
+
+Word-level STT alignment, automatic performance scores, FX/EQ export, and adaptive history scoring are labeled **Planned / Not simulated** in the UI until those pipelines exist. LLM coaching will interpret measurements — it will not invent milliseconds.
+
+## Stack
+
+Next.js 15 · TypeScript · Tailwind CSS 4 · Web Audio API · Zustand · syllable
+
+## Windows (WSL)
+
+```bash
+wsl
+cd /mnt/c/path/to/repo
+npm install && npm run dev
+```

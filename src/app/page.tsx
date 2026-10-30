@@ -1,9 +1,5 @@
-import { FlowLab } from "@/components/flow-lab";
+import { StudioAppShell } from "@/components/studio/app-shell";
 
 export default function Home() {
-  return (
-    <main className="min-h-screen">
-      <FlowLab />
-    </main>
-  );
+  return <StudioAppShell />;
 }

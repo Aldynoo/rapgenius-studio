@@ -4,14 +4,28 @@ import { useEffect, useRef, useState } from "react";
 import { useStudio } from "@/lib/project-store";
 import { WaveformCanvas } from "@/components/studio/waveform";
 import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
 import { PlannedNote } from "@/components/studio/planned";
-import { Mic, Square, Play, Pause, Circle } from "lucide-react";
+import {
+  Mic,
+  Square,
+  Play,
+  Pause,
+  Circle,
+  Trash2,
+  Pencil,
+  Download,
+} from "lucide-react";
 
 export function RecordingStudioView() {
   const analysis = useStudio((s) => s.beatAnalysis);
   const beatUrl = useStudio((s) => s.beatObjectUrl);
   const takes = useStudio((s) => s.takes);
-  const addTake = useStudio((s) => s.addTake);
+  const takesHydrated = useStudio((s) => s.takesHydrated);
+  const hydrateTakes = useStudio((s) => s.hydrateTakes);
+  const addTakeFromBlob = useStudio((s) => s.addTakeFromBlob);
+  const renameTake = useStudio((s) => s.renameTake);
+  const deleteTake = useStudio((s) => s.deleteTake);
 
   const [permission, setPermission] = useState<"unknown" | "ok" | "denied">(
     "unknown",
@@ -24,6 +38,9 @@ export function RecordingStudioView() {
   const [compSelection, setCompSelection] = useState<Record<number, string>>(
     {},
   );
+  const [editingId, setEditingId] = useState<string | null>(null);
+  const [editName, setEditName] = useState("");
+  const [nextName, setNextName] = useState("");
 
   const mediaRef = useRef<MediaRecorder | null>(null);
   const chunksRef = useRef<Blob[]>([]);
@@ -31,8 +48,12 @@ export function RecordingStudioView() {
   const beatAudioRef = useRef<HTMLAudioElement | null>(null);
   const takeAudioRef = useRef<HTMLAudioElement | null>(null);
   const meterRaf = useRef(0);
-  const analyserRef = useRef<AnalyserNode | null>(null);
   const audioCtxRef = useRef<AudioContext | null>(null);
+  const recStartedAt = useRef(0);
+
+  useEffect(() => {
+    if (!takesHydrated) void hydrateTakes();
+  }, [takesHydrated, hydrateTakes]);
 
   useEffect(() => {
     return () => {
@@ -59,7 +80,6 @@ export function RecordingStudioView() {
       const analyser = ctx.createAnalyser();
       analyser.fftSize = 2048;
       source.connect(analyser);
-      analyserRef.current = analyser;
       const data = new Uint8Array(analyser.fftSize);
       const loop = () => {
         analyser.getByteTimeDomainData(data);
@@ -112,18 +132,23 @@ export function RecordingStudioView() {
       if (e.data.size) chunksRef.current.push(e.data);
     };
     rec.onstop = () => {
-      const blob = new Blob(chunksRef.current, { type: "audio/webm" });
-      const url = URL.createObjectURL(blob);
-      addTake({
-        id: `take_${Date.now()}`,
-        name: `Take ${takes.length + 1}`,
-        createdAt: Date.now(),
-        durationSec: 0,
-        objectUrl: url,
+      const blob = new Blob(chunksRef.current, {
+        type: rec.mimeType || "audio/webm",
       });
+      const durationSec = (Date.now() - recStartedAt.current) / 1000;
+      void addTakeFromBlob(blob, nextName.trim() || undefined).then((t) => {
+        // patch duration locally via rename noop — store duration on take by renaming same name after update
+        useStudio.setState((s) => ({
+          takes: s.takes.map((x) =>
+            x.id === t.id ? { ...x, durationSec } : x,
+          ),
+        }));
+      });
+      setNextName("");
       setRecording(false);
       beatAudioRef.current?.pause();
     };
+    recStartedAt.current = Date.now();
     rec.start();
     setRecording(true);
     if (beatUrl && beatAudioRef.current) {
@@ -142,13 +167,24 @@ export function RecordingStudioView() {
       <header>
         <h1 className="panel-title text-2xl">Recording Studio</h1>
         <p className="mt-1 text-sm text-[var(--ink-muted)]">
-          Multitrack session: instrumental under your mic. Count-in, gain meter,
-          takes list. Comping picks best bars from takes (manual for now).
+          Takes save in this browser as <strong className="text-[var(--ink)]">Rap 1</strong>,{" "}
+          <strong className="text-[var(--ink)]">Rap 2</strong>, … — rename, delete, replay anytime.
         </p>
       </header>
 
       <div className="panel space-y-4 p-4">
-        <div className="flex flex-wrap items-center gap-3">
+        <div className="flex flex-wrap items-end gap-3">
+          <div className="min-w-[160px] flex-1">
+            <label className="text-[10px] font-semibold uppercase tracking-wider text-[var(--ink-muted)]">
+              Next take name
+            </label>
+            <Input
+              value={nextName}
+              onChange={(e) => setNextName(e.target.value)}
+              placeholder={`Rap ${takes.length + 1} (auto if empty)`}
+              className="mt-1 bg-[var(--bg-elevated)]"
+            />
+          </div>
           {permission !== "ok" ? (
             <Button
               onClick={armMic}
@@ -169,13 +205,11 @@ export function RecordingStudioView() {
               className="bg-[var(--red)] text-white hover:bg-[#e04848]"
             >
               <Circle className="mr-1.5 h-4 w-4 fill-current" />
-              {counting ? "Count-in…" : "Record (4-beat count-in)"}
+              {counting ? "Count-in…" : "Record"}
             </Button>
           )}
           {permission === "denied" && (
-            <span className="text-sm text-[var(--red)]">
-              Mic permission denied — allow access in the browser.
-            </span>
+            <span className="text-sm text-[var(--red)]">Mic denied</span>
           )}
         </div>
 
@@ -220,19 +254,18 @@ export function RecordingStudioView() {
             <audio ref={beatAudioRef} src={beatUrl} preload="auto" />
           </div>
         )}
-
-        {!analysis && (
-          <p className="text-sm text-[var(--ink-muted)]">
-            Load a beat in Beat Analyzer to hear the instrumental under your take.
-          </p>
-        )}
       </div>
 
       <div className="panel p-4">
-        <div className="panel-title text-base">Takes</div>
-        {takes.length === 0 && (
+        <div className="flex items-center justify-between gap-2">
+          <div className="panel-title text-base">Saved takes</div>
+          <span className="text-xs text-[var(--ink-muted)]">
+            {takesHydrated ? `${takes.length} saved` : "Loading…"}
+          </span>
+        </div>
+        {takes.length === 0 && takesHydrated && (
           <p className="mt-2 text-sm text-[var(--ink-muted)]">
-            No takes yet. Record your first pass.
+            No takes yet. Record your first pass — it will keep the name you set.
           </p>
         )}
         <ul className="mt-3 space-y-2">
@@ -241,41 +274,120 @@ export function RecordingStudioView() {
               key={t.id}
               className="flex flex-wrap items-center gap-2 rounded-lg bg-[var(--bg-elevated)] px-3 py-2"
             >
-              <span className="text-sm font-medium">{t.name}</span>
-              <span className="text-[11px] text-[var(--ink-muted)]">
-                {new Date(t.createdAt).toLocaleTimeString("sl-SI", {
-                  timeZone: "Europe/Ljubljana",
-                  hour: "2-digit",
-                  minute: "2-digit",
-                  second: "2-digit",
-                })}{" "}
-                (Europe/Ljubljana)
-              </span>
-              {t.objectUrl && (
-                <Button
-                  size="sm"
-                  variant="outline"
-                  onClick={() => {
-                    if (playingTake === t.id) {
-                      takeAudioRef.current?.pause();
-                      setPlayingTake(null);
-                      return;
-                    }
-                    if (!takeAudioRef.current) {
-                      takeAudioRef.current = new Audio();
-                    }
-                    takeAudioRef.current.src = t.objectUrl!;
-                    void takeAudioRef.current.play();
-                    setPlayingTake(t.id);
-                    takeAudioRef.current.onended = () => setPlayingTake(null);
+              {editingId === t.id ? (
+                <form
+                  className="flex flex-1 flex-wrap items-center gap-2"
+                  onSubmit={(e) => {
+                    e.preventDefault();
+                    void renameTake(t.id, editName);
+                    setEditingId(null);
                   }}
                 >
-                  {playingTake === t.id ? (
-                    <Pause className="h-3.5 w-3.5" />
-                  ) : (
-                    <Play className="h-3.5 w-3.5" />
+                  <Input
+                    value={editName}
+                    onChange={(e) => setEditName(e.target.value)}
+                    className="max-w-xs bg-[var(--bg-deep)]"
+                    autoFocus
+                  />
+                  <Button size="sm" type="submit">
+                    Save
+                  </Button>
+                  <Button
+                    size="sm"
+                    type="button"
+                    variant="ghost"
+                    onClick={() => setEditingId(null)}
+                  >
+                    Cancel
+                  </Button>
+                </form>
+              ) : (
+                <>
+                  <span className="min-w-[5rem] text-sm font-semibold text-[var(--amber)]">
+                    {t.name}
+                  </span>
+                  <span className="text-[11px] text-[var(--ink-muted)]">
+                    {new Date(t.createdAt).toLocaleString("sl-SI", {
+                      timeZone: "Europe/Ljubljana",
+                      dateStyle: "short",
+                      timeStyle: "short",
+                    })}{" "}
+                    (Europe/Ljubljana)
+                    {t.durationSec > 0
+                      ? ` · ${t.durationSec.toFixed(1)}s`
+                      : ""}
+                  </span>
+                  {t.objectUrl && (
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      onClick={() => {
+                        if (playingTake === t.id) {
+                          takeAudioRef.current?.pause();
+                          setPlayingTake(null);
+                          return;
+                        }
+                        if (!takeAudioRef.current) {
+                          takeAudioRef.current = new Audio();
+                        }
+                        takeAudioRef.current.src = t.objectUrl!;
+                        void takeAudioRef.current.play();
+                        setPlayingTake(t.id);
+                        takeAudioRef.current.onended = () =>
+                          setPlayingTake(null);
+                      }}
+                    >
+                      {playingTake === t.id ? (
+                        <Pause className="h-3.5 w-3.5" />
+                      ) : (
+                        <Play className="h-3.5 w-3.5" />
+                      )}
+                    </Button>
                   )}
-                </Button>
+                  <Button
+                    size="sm"
+                    variant="ghost"
+                    title="Rename"
+                    onClick={() => {
+                      setEditingId(t.id);
+                      setEditName(t.name);
+                    }}
+                  >
+                    <Pencil className="h-3.5 w-3.5" />
+                  </Button>
+                  {t.objectUrl && (
+                    <a
+                      href={t.objectUrl}
+                      download={`${t.name.replace(/\s+/g, "-").toLowerCase()}.webm`}
+                      className="inline-flex h-8 w-8 items-center justify-center rounded-md text-[var(--ink-muted)] hover:bg-[var(--bg-hover)] hover:text-[var(--ink)]"
+                      title="Download"
+                    >
+                      <Download className="h-3.5 w-3.5" />
+                    </a>
+                  )}
+                  <Button
+                    size="sm"
+                    variant="ghost"
+                    className="text-[var(--red)] hover:text-[var(--red)]"
+                    title="Delete take"
+                    onClick={() => {
+                      if (
+                        window.confirm(`Delete “${t.name}”? This cannot be undone.`)
+                      ) {
+                        void deleteTake(t.id);
+                        setCompSelection((s) => {
+                          const next = { ...s };
+                          for (const k of Object.keys(next)) {
+                            if (next[Number(k)] === t.id) delete next[Number(k)];
+                          }
+                          return next;
+                        });
+                      }
+                    }}
+                  >
+                    <Trash2 className="h-3.5 w-3.5" />
+                  </Button>
+                </>
               )}
             </li>
           ))}
@@ -285,11 +397,10 @@ export function RecordingStudioView() {
       <div className="panel p-4">
         <div className="panel-title text-base">Best bar selector (comp)</div>
         <p className="mt-1 text-xs text-[var(--ink-muted)]">
-          Pick which take wins each bar. Export of the stitched audio needs
-          OfflineAudioBuffer splicing — structure is ready.
+          Pick which saved take wins each bar for your mental comp map.
         </p>
         <div className="mt-3 space-y-2">
-          {[0, 1, 2, 3].map((bar) => (
+          {[0, 1, 2, 3, 4, 5, 6, 7].map((bar) => (
             <div key={bar} className="flex flex-wrap items-center gap-2 text-sm">
               <span className="w-16 font-mono text-[var(--ink-muted)]">
                 Bar {bar + 1}
@@ -316,12 +427,23 @@ export function RecordingStudioView() {
             </div>
           ))}
         </div>
+        {Object.keys(compSelection).length > 0 && (
+          <div className="mt-3 rounded-lg bg-[var(--bg-deep)] p-3 text-xs leading-relaxed text-[var(--ink-muted)]">
+            Comp map:{" "}
+            {[0, 1, 2, 3, 4, 5, 6, 7]
+              .filter((b) => compSelection[b])
+              .map((b) => {
+                const name = takes.find((t) => t.id === compSelection[b])?.name;
+                return `Bar ${b + 1}→${name}`;
+              })
+              .join(" · ")}
+          </div>
+        )}
       </div>
 
       <PlannedNote>
-        Real-time syllable timing vs grid, latency calibration UI, EQ/comp/reverb,
-        and WAV export of comps are Phase 5+. Takes are real MediaRecorder
-        captures stored as session object URLs.
+        Auto-spliced WAV export of comps and latency calibration UI are next.
+        Takes already persist in IndexedDB across refreshes.
       </PlannedNote>
     </div>
   );

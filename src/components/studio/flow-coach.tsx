@@ -8,12 +8,13 @@ import {
   type FlowVariant,
   type FlowVariantId,
 } from "@/lib/coach/flow-variants";
+import { stopGuide } from "@/lib/coach/murmur";
 import { analyzeBreathMap } from "@/lib/coach/breath";
 import { analyzeEmphasis } from "@/lib/coach/emphasis";
 import { buildCoachNotes } from "@/lib/coach/feedback";
 import { Button } from "@/components/ui/button";
 import { PlannedNote } from "@/components/studio/planned";
-import { Headphones, Sparkles } from "lucide-react";
+import { Headphones, Sparkles, Square } from "lucide-react";
 import { cn } from "@/lib/utils";
 
 export function FlowCoachView() {
@@ -34,6 +35,9 @@ export function FlowCoachView() {
   const [activeId, setActiveId] = useState<FlowVariantId>("original");
   const [compareId, setCompareId] = useState<FlowVariantId>("rhythmic");
   const [auditioning, setAuditioning] = useState(false);
+  const [liveWord, setLiveWord] = useState<number | null>(null);
+  const [countBeat, setCountBeat] = useState<number | null>(null);
+  const [auditionLabel, setAuditionLabel] = useState("");
 
   const line = lines[barIndex] || "";
   const variants = useMemo(() => generateFlowVariants(line), [line]);
@@ -48,11 +52,30 @@ export function FlowCoachView() {
   );
 
   const audition = async (v: FlowVariant) => {
+    stopGuide();
     setAuditioning(true);
+    setAuditionLabel(v.title);
+    setLiveWord(null);
+    setCountBeat(null);
     try {
-      await playFlowGuide(v, bpm);
+      await playFlowGuide(v, bpm, {
+        onEvent: (ev) => {
+          if (ev.kind === "countin") setCountBeat(ev.beat ?? null);
+          if (ev.kind === "word") {
+            setCountBeat(null);
+            setLiveWord(ev.wordIndex ?? null);
+          }
+          if (ev.kind === "done") {
+            setLiveWord(null);
+            setCountBeat(null);
+          }
+        },
+      });
     } finally {
       setAuditioning(false);
+      setAuditionLabel("");
+      setLiveWord(null);
+      setCountBeat(null);
     }
   };
 
@@ -66,8 +89,8 @@ export function FlowCoachView() {
           </span>
         </div>
         <p className="mt-1 text-sm text-[var(--ink-muted)]">
-          Same words, different rhythmic placements. Audition a synthetic click +
-          tone guide — not an artist voice clone.
+          Audition murmured words on the grid — hear <em>where</em> each word lands,
+          with emphasis spoken louder. Not a celebrity voice clone.
         </p>
       </header>
 
@@ -105,10 +128,45 @@ export function FlowCoachView() {
           <div className="panel p-4">
             <div className="text-[10px] font-semibold uppercase tracking-wider text-[var(--ink-muted)]">
               Selected line
+              {auditioning && (
+                <span className="ml-2 text-[var(--amber)]">
+                  · murmuring “{auditionLabel}”
+                  {countBeat != null ? ` · count ${countBeat}` : ""}
+                </span>
+              )}
             </div>
-            <p className="mt-1 text-lg font-medium leading-snug text-[var(--ink)]">
-              {line}
+            <p className="mt-2 text-lg font-medium leading-snug text-[var(--ink)]">
+              {(active?.placement || []).map((p, i) => (
+                <span
+                  key={i}
+                  className={cn(
+                    "mr-1.5 inline-block rounded px-1 transition",
+                    liveWord === i && "bg-[var(--amber)] text-[var(--primary-foreground)]",
+                    p.emphasis && liveWord !== i && "font-bold text-[var(--amber)]",
+                  )}
+                >
+                  {p.word}
+                </span>
+              ))}
+              {!active?.placement.length && line}
             </p>
+            {countBeat != null && (
+              <div className="mt-3 flex gap-2">
+                {[1, 2, 3, 4].map((b) => (
+                  <div
+                    key={b}
+                    className={cn(
+                      "flex h-10 w-10 items-center justify-center rounded-lg font-mono",
+                      countBeat === b
+                        ? "bg-[var(--amber-soft)] text-[var(--amber)] beat-on"
+                        : "bg-[var(--bg-elevated)] text-[var(--ink-muted)]",
+                    )}
+                  >
+                    {b}
+                  </div>
+                ))}
+              </div>
+            )}
           </div>
 
           <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
@@ -135,13 +193,33 @@ export function FlowCoachView() {
                     <Sparkles className="h-4 w-4 shrink-0 text-[var(--amber)]" />
                   )}
                 </div>
-                <BeatGrid grid={v.grid} placement={v.placement} />
+                <BeatGrid
+                  grid={v.grid}
+                  placement={v.placement}
+                  liveWord={activeId === v.id ? liveWord : null}
+                />
                 <p className="mt-2 text-xs leading-relaxed text-[var(--ink-muted)]">
                   {v.why}
                 </p>
-                <p className="mt-1 text-[11px] text-[var(--cyan)]">
-                  {v.speedHint}
-                </p>
+                <p className="mt-1 text-[11px] text-[var(--cyan)]">{v.speedHint}</p>
+                <div
+                  className="mt-3"
+                  onClick={(e) => e.stopPropagation()}
+                  onKeyDown={(e) => e.stopPropagation()}
+                >
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    disabled={auditioning}
+                    onClick={() => {
+                      setActiveId(v.id);
+                      void audition(v);
+                    }}
+                  >
+                    <Headphones className="mr-1 h-3.5 w-3.5" />
+                    Hear murmur
+                  </Button>
+                </div>
               </button>
             ))}
           </div>
@@ -154,20 +232,34 @@ export function FlowCoachView() {
                 className="bg-[var(--amber)] text-[var(--primary-foreground)] hover:bg-[var(--amber-dim)]"
               >
                 <Headphones className="mr-1.5 h-4 w-4" />
-                {auditioning ? "Playing guide…" : `Audition “${active.title}”`}
+                {auditioning
+                  ? "Murmuring…"
+                  : `Audition “${active.title}” (murmur + click)`}
               </Button>
+              {auditioning && (
+                <Button
+                  size="sm"
+                  variant="outline"
+                  onClick={() => {
+                    stopGuide();
+                    setAuditioning(false);
+                  }}
+                >
+                  <Square className="mr-1 h-3.5 w-3.5" />
+                  Stop
+                </Button>
+              )}
               <div className="text-xs text-[var(--ink-muted)]">
-                Count-in (4) then one bar of clicks + syllable tones. Emphasized
-                words = higher pitch.
+                4-beat count-in, then murmured lyrics locked to the arrangement.
+                Bold = emphasize.
               </div>
             </div>
           )}
 
-          {/* A/B compare */}
           <div className="panel p-4">
             <div className="panel-title text-base">Flow A/B comparison</div>
             <p className="mt-1 text-xs text-[var(--ink-muted)]">
-              Pick two arrangements and switch between them.
+              Hear both murmurs back-to-back and pick the pocket that fits the beat.
             </p>
             <div className="mt-3 flex flex-wrap gap-2">
               {variants.map((v) => (
@@ -209,7 +301,13 @@ export function FlowCoachView() {
                   <div className="text-[10px] font-bold uppercase text-[var(--amber)]">
                     Version A — {active.title}
                   </div>
-                  <BeatGrid grid={active.grid} placement={active.placement} />
+                  <BeatGrid
+                    grid={active.grid}
+                    placement={active.placement}
+                    liveWord={
+                      auditionLabel === active.title ? liveWord : null
+                    }
+                  />
                   <Button
                     size="sm"
                     variant="outline"
@@ -217,7 +315,8 @@ export function FlowCoachView() {
                     disabled={auditioning}
                     onClick={() => audition(active)}
                   >
-                    Play A
+                    <Headphones className="mr-1 h-3.5 w-3.5" />
+                    Murmur A
                   </Button>
                 </div>
               )}
@@ -226,7 +325,13 @@ export function FlowCoachView() {
                   <div className="text-[10px] font-bold uppercase text-[var(--cyan)]">
                     Version B — {compare.title}
                   </div>
-                  <BeatGrid grid={compare.grid} placement={compare.placement} />
+                  <BeatGrid
+                    grid={compare.grid}
+                    placement={compare.placement}
+                    liveWord={
+                      auditionLabel === compare.title ? liveWord : null
+                    }
+                  />
                   <Button
                     size="sm"
                     variant="outline"
@@ -234,11 +339,24 @@ export function FlowCoachView() {
                     disabled={auditioning}
                     onClick={() => audition(compare)}
                   >
-                    Play B
+                    <Headphones className="mr-1 h-3.5 w-3.5" />
+                    Murmur B
                   </Button>
                 </div>
               )}
             </div>
+            {active && compare && (
+              <Button
+                className="mt-3 bg-[var(--amber)] text-[var(--primary-foreground)]"
+                disabled={auditioning}
+                onClick={async () => {
+                  await audition(active);
+                  await audition(compare);
+                }}
+              >
+                Play A then B
+              </Button>
+            )}
           </div>
 
           <div className="panel space-y-2 p-4">
@@ -250,7 +368,8 @@ export function FlowCoachView() {
                   "rounded-md px-3 py-2 text-sm leading-relaxed",
                   n.severity === "warn" && "bg-[var(--red-soft)] text-[#ffb0b0]",
                   n.severity === "tip" && "bg-[var(--amber-soft)] text-[#f5d48a]",
-                  n.severity === "info" && "bg-[var(--bg-elevated)] text-[var(--ink-muted)]",
+                  n.severity === "info" &&
+                    "bg-[var(--bg-elevated)] text-[var(--ink-muted)]",
                 )}
               >
                 {n.bar != null && (
@@ -266,9 +385,8 @@ export function FlowCoachView() {
       )}
 
       <PlannedNote>
-        Word-by-word vocal alignment vs your mic take requires speech-to-text with
-        timestamps. Until that pipeline is wired, coaching is from lyrics + beat
-        BPM only — never fake performance scores.
+        Murmur uses your browser&apos;s speech engine timed to the beat grid.
+        Word-level comparison to your mic take still needs STT timestamps.
       </PlannedNote>
     </div>
   );
@@ -277,50 +395,61 @@ export function FlowCoachView() {
 function BeatGrid({
   grid,
   placement,
+  liveWord,
 }: {
   grid: string[][];
   placement: FlowVariant["placement"];
+  liveWord?: number | null;
 }) {
+  const live =
+    liveWord != null && liveWord >= 0 ? placement[liveWord] : null;
   return (
     <div className="mt-3 grid grid-cols-4 gap-1">
-      {grid.map((cells, i) => (
-        <div
-          key={i}
-          className="min-h-[52px] rounded bg-[var(--bg-deep)] px-1.5 py-1"
-        >
-          <div className="text-[9px] font-mono text-[var(--ink-muted)]">
-            {i + 1}
+      {grid.map((cells, i) => {
+        const on =
+          live && live.beat === i + 1;
+        return (
+          <div
+            key={i}
+            className={cn(
+              "min-h-[52px] rounded px-1.5 py-1",
+              on ? "bg-[var(--amber-soft)]" : "bg-[var(--bg-deep)]",
+            )}
+          >
+            <div className="text-[9px] font-mono text-[var(--ink-muted)]">
+              {i + 1}
+            </div>
+            <div className="text-[11px] leading-snug text-[var(--ink)]">
+              {cells.length
+                ? cells.map((c, j) => (
+                    <span key={j}>
+                      {c === "·" ? (
+                        <span className="text-[var(--cyan)]"> [pause] </span>
+                      ) : c === "—" ? (
+                        <span className="text-[var(--ink-muted)]">rest</span>
+                      ) : (
+                        <span
+                          className={
+                            placement.some(
+                              (p) =>
+                                p.beat === i + 1 &&
+                                p.emphasis &&
+                                p.word.toUpperCase() === c,
+                            )
+                              ? "font-bold text-[var(--amber)]"
+                              : undefined
+                          }
+                        >
+                          {c}{" "}
+                        </span>
+                      )}
+                    </span>
+                  ))
+                : "—"}
+            </div>
           </div>
-          <div className="text-[11px] leading-snug text-[var(--ink)]">
-            {cells.length
-              ? cells.map((c, j) => (
-                  <span key={j}>
-                    {c === "·" ? (
-                      <span className="text-[var(--cyan)]"> [pause] </span>
-                    ) : c === "—" ? (
-                      <span className="text-[var(--ink-muted)]">rest</span>
-                    ) : (
-                      <span
-                        className={
-                          placement.some(
-                            (p) =>
-                              p.beat === i + 1 &&
-                              p.emphasis &&
-                              p.word.toUpperCase() === c,
-                          )
-                            ? "font-bold text-[var(--amber)]"
-                            : undefined
-                        }
-                      >
-                        {c}{" "}
-                      </span>
-                    )}
-                  </span>
-                ))
-              : "—"}
-          </div>
-        </div>
-      ))}
+        );
+      })}
     </div>
   );
 }

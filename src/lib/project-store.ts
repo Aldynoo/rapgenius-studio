@@ -2,6 +2,13 @@
 
 import { create } from "zustand";
 import { persist } from "zustand/middleware";
+import {
+  deleteTakeBlob,
+  listTakeRecords,
+  loadTakeBlob,
+  renameTakeBlob,
+  saveTakeBlob,
+} from "@/lib/audio/takes-db";
 
 export type StudioSection =
   | "dashboard"
@@ -38,7 +45,7 @@ export type TakeMeta = {
   name: string;
   createdAt: number;
   durationSec: number;
-  /** Object URL — session only, not persisted as blob */
+  projectId: string | null;
   objectUrl?: string;
 };
 
@@ -62,7 +69,6 @@ type StudioState = {
   setActiveProject: (id: string) => void;
   updateActive: (patch: Partial<RapProject>) => void;
   deleteProject: (id: string) => void;
-  /** Session audio (not persisted) */
   beatBuffer: AudioBuffer | null;
   beatAnalysis: BeatAnalysis | null;
   beatObjectUrl: string | null;
@@ -73,17 +79,21 @@ type StudioState = {
   ) => void;
   clearBeat: () => void;
   takes: TakeMeta[];
-  addTake: (take: TakeMeta) => void;
-  clearTakes: () => void;
+  takesHydrated: boolean;
+  hydrateTakes: () => Promise<void>;
+  addTakeFromBlob: (blob: Blob, name?: string) => Promise<TakeMeta>;
+  renameTake: (id: string, name: string) => Promise<void>;
+  deleteTake: (id: string) => Promise<void>;
+  clearTakes: () => Promise<void>;
 };
 
-function uid() {
-  return `p_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 7)}`;
+function uid(prefix = "p") {
+  return `${prefix}_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 7)}`;
 }
 
 function emptyProject(name: string): RapProject {
   return {
-    id: uid(),
+    id: uid("p"),
     name,
     updatedAt: Date.now(),
     lyrics: "",
@@ -92,6 +102,15 @@ function emptyProject(name: string): RapProject {
     bpmOverride: null,
     notes: "",
   };
+}
+
+function nextRapName(takes: TakeMeta[]) {
+  const nums = takes
+    .map((t) => /^rap\s+(\d+)$/i.exec(t.name)?.[1])
+    .filter(Boolean)
+    .map((n) => Number(n));
+  const next = nums.length ? Math.max(...nums) + 1 : takes.length + 1;
+  return `Rap ${next}`;
 }
 
 export const useStudio = create<StudioState>()(
@@ -123,7 +142,9 @@ export const useStudio = create<StudioState>()(
         set((s) => ({
           projects: s.projects.filter((p) => p.id !== id),
           activeProjectId:
-            s.activeProjectId === id ? s.projects[0]?.id ?? null : s.activeProjectId,
+            s.activeProjectId === id
+              ? s.projects.find((p) => p.id !== id)?.id ?? null
+              : s.activeProjectId,
         })),
       beatBuffer: null,
       beatAnalysis: null,
@@ -140,10 +161,73 @@ export const useStudio = create<StudioState>()(
         set({ beatBuffer: null, beatAnalysis: null, beatObjectUrl: null });
       },
       takes: [],
-      addTake: (take) => set((s) => ({ takes: [take, ...s.takes] })),
-      clearTakes: () => {
+      takesHydrated: false,
+      hydrateTakes: async () => {
+        if (typeof indexedDB === "undefined") {
+          set({ takesHydrated: true });
+          return;
+        }
+        try {
+          const rows = await listTakeRecords();
+          const takes: TakeMeta[] = rows
+            .map((r) => ({
+              id: r.id,
+              name: r.name,
+              createdAt: r.createdAt,
+              durationSec: 0,
+              projectId: r.projectId,
+              objectUrl: URL.createObjectURL(r.blob),
+            }))
+            .sort((a, b) => b.createdAt - a.createdAt);
+          // Revoke previous session URLs
+          for (const t of get().takes) {
+            if (t.objectUrl) URL.revokeObjectURL(t.objectUrl);
+          }
+          set({ takes, takesHydrated: true });
+        } catch {
+          set({ takesHydrated: true });
+        }
+      },
+      addTakeFromBlob: async (blob, name) => {
+        const id = uid("take");
+        const takeName = name?.trim() || nextRapName(get().takes);
+        const projectId = get().activeProjectId;
+        const createdAt = Date.now();
+        await saveTakeBlob(id, blob, {
+          name: takeName,
+          projectId,
+          createdAt,
+          mime: blob.type || "audio/webm",
+        });
+        const objectUrl = URL.createObjectURL(blob);
+        const take: TakeMeta = {
+          id,
+          name: takeName,
+          createdAt,
+          durationSec: 0,
+          projectId,
+          objectUrl,
+        };
+        set((s) => ({ takes: [take, ...s.takes] }));
+        return take;
+      },
+      renameTake: async (id, name) => {
+        const trimmed = name.trim() || "Untitled rap";
+        await renameTakeBlob(id, trimmed).catch(() => undefined);
+        set((s) => ({
+          takes: s.takes.map((t) => (t.id === id ? { ...t, name: trimmed } : t)),
+        }));
+      },
+      deleteTake: async (id) => {
+        const take = get().takes.find((t) => t.id === id);
+        if (take?.objectUrl) URL.revokeObjectURL(take.objectUrl);
+        await deleteTakeBlob(id).catch(() => undefined);
+        set((s) => ({ takes: s.takes.filter((t) => t.id !== id) }));
+      },
+      clearTakes: async () => {
         for (const t of get().takes) {
           if (t.objectUrl) URL.revokeObjectURL(t.objectUrl);
+          await deleteTakeBlob(t.id).catch(() => undefined);
         }
         set({ takes: [] });
       },
@@ -161,4 +245,9 @@ export const useStudio = create<StudioState>()(
 
 export function useActiveProject() {
   return useStudio((s) => s.projects.find((p) => p.id === s.activeProjectId) || null);
+}
+
+/** Load take blob for export/download */
+export async function getTakeBlob(id: string) {
+  return loadTakeBlob(id);
 }

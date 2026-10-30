@@ -1,5 +1,10 @@
 import { countSyllables, tokenizeLine } from "@/lib/syllables";
 import { subdivisionLabel } from "@/lib/beats";
+import {
+  playMurmurGuide,
+  timedWordsFromPlacement,
+  type GuideListener,
+} from "@/lib/coach/murmur";
 
 export type FlowVariantId =
   | "original"
@@ -195,61 +200,21 @@ export function generateFlowVariants(line: string): FlowVariant[] {
   });
 }
 
-/** Metronome + tone guide for a variant (synthetic, not artist voice). */
+/** Count-in + murmured words on the variant grid (not an artist voice). */
 export async function playFlowGuide(
   variant: FlowVariant,
   bpm: number,
-  opts?: { doubleTime?: boolean },
+  opts?: { onEvent?: GuideListener },
 ): Promise<void> {
-  const ctx = new AudioContext();
-  const beatSec = 60 / bpm / (opts?.doubleTime || variant.id === "doubletime" ? 2 : 1);
-  const now = ctx.currentTime + 0.05;
-
-  const click = (t: number, accent: boolean) => {
-    const o = ctx.createOscillator();
-    const g = ctx.createGain();
-    o.frequency.value = accent ? 990 : 660;
-    o.type = "square";
-    g.gain.value = accent ? 0.08 : 0.045;
-    g.gain.exponentialRampToValueAtTime(0.0001, t + 0.05);
-    o.connect(g);
-    g.connect(ctx.destination);
-    o.start(t);
-    o.stop(t + 0.06);
-  };
-
-  // 1-bar count-in
-  for (let i = 0; i < 4; i++) click(now + i * (60 / bpm), i === 0);
-
-  const start = now + 4 * (60 / bpm);
-  for (let i = 0; i < 4; i++) click(start + i * (60 / bpm), i === 0);
-
-  // Syllable blips on placement
-  const byBeat: PlacedWord[][] = [[], [], [], []];
-  for (const p of variant.placement) byBeat[p.beat - 1].push(p);
-
-  for (let b = 0; b < 4; b++) {
-    const words = byBeat[b];
-    words.forEach((w, wi) => {
-      const t =
-        start +
-        b * (60 / bpm) +
-        (wi / Math.max(1, words.length)) * (60 / bpm) * 0.85;
-      const o = ctx.createOscillator();
-      const g = ctx.createGain();
-      o.type = "sine";
-      o.frequency.value = w.emphasis ? 420 : 320;
-      g.gain.value = w.emphasis ? 0.09 : 0.05;
-      g.gain.exponentialRampToValueAtTime(0.0001, t + 0.12);
-      o.connect(g);
-      g.connect(ctx.destination);
-      o.start(t);
-      o.stop(t + 0.14);
-    });
-  }
-
-  const done = start + 4 * (60 / bpm) + 0.3;
-  await new Promise((r) => setTimeout(r, (done - ctx.currentTime) * 1000));
-  await ctx.close().catch(() => undefined);
-  void beatSec;
+  const words = timedWordsFromPlacement(
+    variant.placement,
+    bpm,
+    variant.id,
+  );
+  await playMurmurGuide({
+    bpm,
+    words,
+    metronome: true,
+    onEvent: opts?.onEvent,
+  });
 }

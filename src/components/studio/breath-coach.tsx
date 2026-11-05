@@ -141,8 +141,9 @@ export function BreathCoachView() {
       <header>
         <h1 className="panel-title text-2xl">Breath Coach</h1>
         <p className="mt-1 text-sm text-[var(--ink-muted)]">
-          Hear the bar with beat-locked mouth tones and inhale noise at every
-          recommended breath — so you know <em>when</em>, not just where on the page.
+          Kick–clap pocket under the bar. Breaths are loud whooshes + chirps
+          (double chirp = full, single = quick) with a carved silent gap — you
+          should <em>feel</em> when to inhale, not squint for a badge.
         </p>
       </header>
 
@@ -251,8 +252,17 @@ export function BreathCoachView() {
                 </Button>
               </div>
               {active && liveBreath && (
-                <div className="mb-2 text-xs font-bold uppercase tracking-wide text-[var(--cyan)]">
-                  ▹ Inhale now ({liveBreath})
+                <div
+                  className={cn(
+                    "mb-3 animate-pulse rounded-xl px-4 py-3 text-center text-sm font-black uppercase tracking-[0.14em]",
+                    liveBreath === "full" && "breath-full text-base",
+                    liveBreath === "quick" && "breath-quick",
+                    liveBreath === "optional" && "breath-optional",
+                  )}
+                >
+                  {liveBreath === "full" && "◉ FULL BREATH — fill the lungs now"}
+                  {liveBreath === "quick" && "▸ QUICK BREATH — sniff & go"}
+                  {liveBreath === "optional" && "· optional air — only if you need it"}
                 </div>
               )}
               <p className="text-sm leading-relaxed">

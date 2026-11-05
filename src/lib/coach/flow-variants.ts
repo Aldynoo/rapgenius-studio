@@ -3,6 +3,7 @@ import { subdivisionLabel } from "@/lib/beats";
 import {
   playMurmurGuide,
   timedWordsFromPlacement,
+  type EmphasisStyle,
   type GuideListener,
 } from "@/lib/coach/murmur";
 
@@ -20,6 +21,7 @@ export type PlacedWord = {
   beat: 1 | 2 | 3 | 4;
   slot: string;
   emphasis: boolean;
+  emphasisStyle?: EmphasisStyle;
   pauseAfter: boolean;
 };
 
@@ -75,19 +77,51 @@ const VARIANT_META: Record<
   },
 };
 
-function emphasize(words: string[]): Set<number> {
-  const set = new Set<number>();
-  if (!words.length) return set;
-  // Last content word + longest content word by length
-  set.add(words.length - 1);
+const POWER = new Set(
+  [
+    "never",
+    "always",
+    "kill",
+    "die",
+    "live",
+    "love",
+    "hate",
+    "real",
+    "fake",
+    "now",
+    "stop",
+    "go",
+    "win",
+    "lose",
+    "no",
+    "yes",
+    "can't",
+    "wont",
+    "won't",
+  ].map((w) => w.toLowerCase()),
+);
+
+function emphasizeStyles(
+  words: string[],
+  mode: FlowVariantId,
+): Map<number, EmphasisStyle> {
+  const map = new Map<number, EmphasisStyle>();
+  if (!words.length) return map;
+  // Last word = stretch landing (rap finish)
+  map.set(words.length - 1, mode === "aggressive" ? "punch" : "stretch");
   let best = 0;
   for (let i = 0; i < words.length; i++) {
-    if (words[i].replace(/[^a-z']/gi, "").length > words[best].replace(/[^a-z']/gi, "").length) {
-      best = i;
-    }
+    const clean = words[i].toLowerCase().replace(/[^a-z']/g, "");
+    if (POWER.has(clean)) map.set(i, mode === "laidback" ? "strong" : "punch");
+    if (clean.length > words[best].replace(/[^a-z']/gi, "").length) best = i;
   }
-  set.add(best);
-  return set;
+  if (!map.has(best)) {
+    map.set(best, mode === "aggressive" ? "punch" : "strong");
+  }
+  if (mode === "laidback" && words.length > 2) {
+    map.set(Math.floor(words.length / 2), "soft");
+  }
+  return map;
 }
 
 function assignBeats(
@@ -160,7 +194,6 @@ export function generateFlowVariants(line: string): FlowVariant[] {
   const words = tokenizeLine(line);
   if (!words.length) return [];
 
-  const emph = emphasize(words);
   const ids: FlowVariantId[] = [
     "original",
     "rhythmic",
@@ -173,16 +206,19 @@ export function generateFlowVariants(line: string): FlowVariant[] {
   return ids.map((id) => {
     const meta = VARIANT_META[id];
     const beats = assignBeats(words, id);
+    const emph = emphasizeStyles(words, id);
     const placement: PlacedWord[] = words.map((word, i) => {
       const syl = countSyllables(word);
       const slot =
         id === "triplet" ? "1 and a" : subdivisionLabel(Math.min(4, syl));
+      const style = emph.get(i);
       return {
         word,
         syllables: syl,
         beat: beats[i]?.beat ?? 1,
         slot,
-        emphasis: emph.has(i),
+        emphasis: !!style,
+        emphasisStyle: style,
         pauseAfter: !!beats[i]?.pauseAfter,
       };
     });

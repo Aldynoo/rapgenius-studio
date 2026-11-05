@@ -38,6 +38,7 @@ export function FlowCoachView() {
   const [liveWord, setLiveWord] = useState<number | null>(null);
   const [countBeat, setCountBeat] = useState<number | null>(null);
   const [auditionLabel, setAuditionLabel] = useState("");
+  const [liveStyle, setLiveStyle] = useState<string | null>(null);
 
   const line = lines[barIndex] || "";
   const variants = useMemo(() => generateFlowVariants(line), [line]);
@@ -56,15 +57,20 @@ export function FlowCoachView() {
     setAuditioning(true);
     setAuditionLabel(v.title);
     setLiveWord(null);
+    setLiveStyle(null);
     setCountBeat(null);
     try {
       await playFlowGuide(v, bpm, {
         onEvent: (ev) => {
           if (ev.kind === "countin" || ev.kind === "beat")
             setCountBeat(ev.beat ?? null);
-          if (ev.kind === "word") setLiveWord(ev.wordIndex ?? null);
+          if (ev.kind === "word") {
+            setLiveWord(ev.wordIndex ?? null);
+            setLiveStyle(ev.emphasisStyle || null);
+          }
           if (ev.kind === "done") {
             setLiveWord(null);
+            setLiveStyle(null);
             setCountBeat(null);
           }
         },
@@ -73,6 +79,7 @@ export function FlowCoachView() {
       setAuditioning(false);
       setAuditionLabel("");
       setLiveWord(null);
+      setLiveStyle(null);
       setCountBeat(null);
     }
   };
@@ -87,9 +94,9 @@ export function FlowCoachView() {
           </span>
         </div>
         <p className="mt-1 text-sm text-[var(--ink-muted)]">
-          Guides are <strong className="text-[var(--ink)]">beat-locked Web Audio</strong> —
-          each syllable hits the grid for that flow (double-time packs 1–2, triplets roll,
-          laid-back sits behind). Not browser TTS, not a voice clone.
+          Real rap pocket: <strong className="text-[var(--ink)]">kick–clap–kick–clap</strong>,
+          then beat-locked murmur on top. Emphasis lands as punch / stretch / strong / soft
+          so you hear <em>how</em> to say it — not just where.
         </p>
       </header>
 
@@ -149,21 +156,47 @@ export function FlowCoachView() {
               ))}
               {!active?.placement.length && line}
             </p>
-            <div className="mt-3 flex gap-2">
+            <div className="mt-3 flex gap-1.5 sm:gap-2">
               {[1, 2, 3, 4].map((b) => (
                 <div
                   key={b}
                   className={cn(
-                    "flex h-10 flex-1 items-center justify-center rounded-lg font-mono text-sm sm:h-11 sm:flex-none sm:w-11",
+                    "flex h-12 flex-1 flex-col items-center justify-center rounded-lg font-mono text-[10px]",
                     countBeat === b
                       ? "bg-[var(--amber-soft)] text-[var(--amber)] beat-on"
                       : "bg-[var(--bg-elevated)] text-[var(--ink-muted)]",
                   )}
                 >
-                  {b}
+                  <span className="text-sm font-bold">{b}</span>
+                  <span>{b % 2 === 1 ? "KICK" : "CLAP"}</span>
                 </div>
               ))}
             </div>
+            {liveStyle && (
+              <div className="mt-2 rounded-md bg-[var(--amber-soft)] px-3 py-2 text-xs font-semibold text-[var(--amber)]">
+                LAND IT — {liveStyle.toUpperCase()}
+                {liveStyle === "punch" && ": short, hard, clipped"}
+                {liveStyle === "stretch" && ": hold the vowel through the clap"}
+                {liveStyle === "strong" && ": lean weight into the word"}
+                {liveStyle === "soft" && ": pull back, let the beat speak"}
+              </div>
+            )}
+            {active && (
+              <div className="mt-2 flex flex-wrap gap-1.5 text-[10px]">
+                {active.placement
+                  .filter((p) => p.emphasisStyle)
+                  .map((p, i) => (
+                    <span
+                      key={i}
+                      className="rounded bg-[var(--bg-elevated)] px-2 py-1 text-[var(--ink-muted)]"
+                    >
+                      <span className="font-bold text-[var(--amber)]">{p.word}</span>
+                      {" → "}
+                      {p.emphasisStyle}
+                    </span>
+                  ))}
+              </div>
+            )}
             {active && (
               <SixteenthStrip
                 bpm={bpm}
@@ -255,8 +288,8 @@ export function FlowCoachView() {
                 </Button>
               )}
               <div className="text-xs text-[var(--ink-muted)]">
-                4-beat count-in, then mouth-tone syllables locked to this
-                arrangement&apos;s grid. Bold = emphasize. Compare A/B to hear pocket differences.
+                Count-in already plays kick–clap. Then murmur rides that pocket.
+                Watch LAND IT for punch/stretch cues. A/B to compare pockets.
               </div>
             </div>
           )}

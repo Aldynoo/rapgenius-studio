@@ -1,15 +1,16 @@
 /**
- * Beat-accurate flow guide.
- * All hits are scheduled on the AudioContext clock — not SpeechSynthesis
- * (which cannot stay on a hip-hop grid). Each syllable is a short “mouth”
- * formant blip so different flow arrangements sound rhythmically different.
+ * Beat-accurate flow guide with kick–clap pocket + mouth murmur.
+ * Everything is scheduled on the AudioContext clock.
  */
+
+export type EmphasisStyle = "punch" | "stretch" | "strong" | "soft";
 
 export type TimedGuideWord = {
   word: string;
   /** Time from bar start (after count-in), seconds */
   atSec: number;
   emphasis?: boolean;
+  emphasisStyle?: EmphasisStyle;
   /** How long the mouth sound lasts (seconds) */
   durSec?: number;
   breathBefore?: "full" | "quick" | "optional";
@@ -22,6 +23,7 @@ export type GuideListener = (ev: {
   wordIndex?: number;
   word?: string;
   breath?: string;
+  emphasisStyle?: EmphasisStyle;
 }) => void;
 
 let activeAbort: AbortController | null = null;
@@ -36,75 +38,198 @@ export function stopGuide() {
   }
 }
 
-function clickAt(ctx: AudioContext, t: number, accent: boolean) {
+/** Classic rap pocket: kick on 1 & 3, clap/snare on 2 & 4 */
+function kickAt(ctx: AudioContext, t: number) {
   const o = ctx.createOscillator();
   const g = ctx.createGain();
-  o.type = "square";
-  o.frequency.value = accent ? 1050 : 700;
-  g.gain.setValueAtTime(accent ? 0.09 : 0.05, t);
-  g.gain.exponentialRampToValueAtTime(0.0001, t + 0.045);
+  o.type = "sine";
+  o.frequency.setValueAtTime(150, t);
+  o.frequency.exponentialRampToValueAtTime(42, t + 0.12);
+  g.gain.setValueAtTime(0.55, t);
+  g.gain.exponentialRampToValueAtTime(0.0001, t + 0.22);
   o.connect(g);
   g.connect(ctx.destination);
   o.start(t);
-  o.stop(t + 0.05);
+  o.stop(t + 0.24);
 }
 
-function breathNoise(
-  ctx: AudioContext,
-  t: number,
-  kind: "full" | "quick" | "optional",
-) {
-  const dur = kind === "full" ? 0.26 : kind === "quick" ? 0.13 : 0.08;
-  const len = Math.floor(ctx.sampleRate * dur);
+function clapAt(ctx: AudioContext, t: number) {
+  const len = Math.floor(ctx.sampleRate * 0.09);
   const buf = ctx.createBuffer(1, len, ctx.sampleRate);
   const data = buf.getChannelData(0);
   for (let i = 0; i < len; i++) {
-    const env = Math.sin((i / len) * Math.PI);
-    data[i] =
-      (Math.random() * 2 - 1) * env * (kind === "optional" ? 0.035 : 0.1);
+    const env = Math.exp(-i / (ctx.sampleRate * 0.025));
+    data[i] = (Math.random() * 2 - 1) * env;
   }
   const src = ctx.createBufferSource();
   src.buffer = buf;
-  const filter = ctx.createBiquadFilter();
-  filter.type = "bandpass";
-  filter.frequency.value = kind === "full" ? 850 : 1300;
-  filter.Q.value = 0.65;
+  const bp = ctx.createBiquadFilter();
+  bp.type = "bandpass";
+  bp.frequency.value = 1800;
+  bp.Q.value = 0.9;
+  const hp = ctx.createBiquadFilter();
+  hp.type = "highpass";
+  hp.frequency.value = 700;
   const g = ctx.createGain();
-  src.connect(filter);
-  filter.connect(g);
+  g.gain.setValueAtTime(0.42, t);
+  g.gain.exponentialRampToValueAtTime(0.0001, t + 0.1);
+  src.connect(hp);
+  hp.connect(bp);
+  bp.connect(g);
   g.connect(ctx.destination);
   src.start(t);
 }
 
+function countClick(ctx: AudioContext, t: number, accent: boolean) {
+  const o = ctx.createOscillator();
+  const g = ctx.createGain();
+  o.type = "square";
+  o.frequency.value = accent ? 1100 : 780;
+  g.gain.setValueAtTime(accent ? 0.08 : 0.045, t);
+  g.gain.exponentialRampToValueAtTime(0.0001, t + 0.04);
+  o.connect(g);
+  g.connect(ctx.destination);
+  o.start(t);
+  o.stop(t + 0.045);
+}
+
 /**
- * Soft “murmur” syllable — two partials through a lowpass so it feels mouth-like,
- * but onset is sample-accurate on the AudioContext timeline.
+ * Genuine inhale: longer noise whoosh + low “chest” tone so you feel the breath.
+ * Full = big gasp space, quick = short sniff, optional = soft air.
+ */
+function breathCue(
+  ctx: AudioContext,
+  t: number,
+  kind: "full" | "quick" | "optional",
+) {
+  const dur = kind === "full" ? 0.42 : kind === "quick" ? 0.22 : 0.14;
+  const amp = kind === "full" ? 0.55 : kind === "quick" ? 0.38 : 0.18;
+  const len = Math.floor(ctx.sampleRate * dur);
+  const buf = ctx.createBuffer(1, len, ctx.sampleRate);
+  const data = buf.getChannelData(0);
+  for (let i = 0; i < len; i++) {
+    const x = i / len;
+    // Inhale envelope: rise then taper (sounds like drawing air)
+    const env = Math.pow(Math.sin(x * Math.PI * 0.92), 0.7) * (0.4 + 0.6 * x);
+    data[i] = (Math.random() * 2 - 1) * env;
+  }
+  const src = ctx.createBufferSource();
+  src.buffer = buf;
+
+  const bp = ctx.createBiquadFilter();
+  bp.type = "bandpass";
+  bp.frequency.setValueAtTime(kind === "full" ? 600 : 1100, t);
+  bp.frequency.linearRampToValueAtTime(kind === "full" ? 1400 : 2200, t + dur);
+  bp.Q.value = 0.55;
+
+  const g = ctx.createGain();
+  g.gain.setValueAtTime(0.0001, t);
+  g.gain.exponentialRampToValueAtTime(amp, t + 0.04);
+  g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+
+  src.connect(bp);
+  bp.connect(g);
+  g.connect(ctx.destination);
+  src.start(t);
+
+  // Soft “cue chirp” so breath moments are unmistakable
+  if (kind !== "optional") {
+    const o = ctx.createOscillator();
+    const og = ctx.createGain();
+    o.type = "sine";
+    o.frequency.value = kind === "full" ? 520 : 740;
+    og.gain.setValueAtTime(0.0001, t);
+    og.gain.exponentialRampToValueAtTime(0.12, t + 0.02);
+    og.gain.exponentialRampToValueAtTime(0.0001, t + 0.08);
+    o.connect(og);
+    og.connect(ctx.destination);
+    o.start(t);
+    o.stop(t + 0.09);
+    if (kind === "full") {
+      // Second chirp = “full breath”
+      const o2 = ctx.createOscillator();
+      const g2 = ctx.createGain();
+      o2.type = "sine";
+      o2.frequency.value = 390;
+      g2.gain.setValueAtTime(0.0001, t + 0.1);
+      g2.gain.exponentialRampToValueAtTime(0.1, t + 0.12);
+      g2.gain.exponentialRampToValueAtTime(0.0001, t + 0.2);
+      o2.connect(g2);
+      g2.connect(ctx.destination);
+      o2.start(t + 0.1);
+      o2.stop(t + 0.22);
+    }
+  }
+}
+
+/**
+ * Mouth murmur syllable. Emphasis styles change attack / length / pitch
+ * so you hear HOW to land the word.
  */
 function murmurSyllable(
   ctx: AudioContext,
   t: number,
-  opts: { emphasis?: boolean; durSec: number; pitchHz: number },
+  opts: {
+    emphasis?: boolean;
+    style?: EmphasisStyle;
+    durSec: number;
+    pitchHz: number;
+  },
 ) {
-  const dur = Math.max(0.05, Math.min(0.42, opts.durSec));
+  const style = opts.style || (opts.emphasis ? "strong" : undefined);
+  let dur = Math.max(0.05, Math.min(0.55, opts.durSec));
+  let peak = 0.14;
+  let filterHz = 900;
+  let pitch = opts.pitchHz;
+
+  if (style === "punch") {
+    dur = Math.min(dur, 0.14);
+    peak = 0.38;
+    filterHz = 1800;
+    pitch *= 1.15;
+  } else if (style === "stretch") {
+    dur = Math.min(0.55, dur * 1.7);
+    peak = 0.28;
+    filterHz = 1100;
+    pitch *= 0.92;
+  } else if (style === "strong") {
+    dur = Math.min(0.45, dur * 1.25);
+    peak = 0.32;
+    filterHz = 1500;
+    pitch *= 1.08;
+  } else if (style === "soft") {
+    peak = 0.1;
+    filterHz = 700;
+    pitch *= 0.88;
+  } else if (opts.emphasis) {
+    peak = 0.26;
+    filterHz = 1300;
+  }
+
   const master = ctx.createGain();
   master.gain.setValueAtTime(0.0001, t);
-  master.gain.exponentialRampToValueAtTime(
-    opts.emphasis ? 0.22 : 0.12,
-    t + 0.012,
-  );
+  if (style === "punch") {
+    master.gain.exponentialRampToValueAtTime(peak, t + 0.006);
+  } else {
+    master.gain.exponentialRampToValueAtTime(peak, t + 0.018);
+  }
   master.gain.exponentialRampToValueAtTime(0.0001, t + dur);
   master.connect(ctx.destination);
 
   const filter = ctx.createBiquadFilter();
   filter.type = "lowpass";
-  filter.frequency.value = opts.emphasis ? 1400 : 900;
-  filter.Q.value = 0.8;
+  filter.frequency.value = filterHz;
+  filter.Q.value = style === "punch" ? 1.2 : 0.8;
   filter.connect(master);
 
-  const f0 = opts.pitchHz;
   const o1 = ctx.createOscillator();
   o1.type = "sawtooth";
-  o1.frequency.value = f0;
+  o1.frequency.setValueAtTime(pitch, t);
+  if (style === "stretch") {
+    o1.frequency.linearRampToValueAtTime(pitch * 0.85, t + dur);
+  } else if (style === "punch") {
+    o1.frequency.exponentialRampToValueAtTime(pitch * 0.7, t + dur);
+  }
   const g1 = ctx.createGain();
   g1.gain.value = 0.55;
   o1.connect(g1);
@@ -112,9 +237,9 @@ function murmurSyllable(
 
   const o2 = ctx.createOscillator();
   o2.type = "triangle";
-  o2.frequency.value = f0 * 2.05;
+  o2.frequency.value = pitch * 2.05;
   const g2 = ctx.createGain();
-  g2.gain.value = 0.25;
+  g2.gain.value = style === "soft" ? 0.12 : 0.28;
   o2.connect(g2);
   g2.connect(filter);
 
@@ -122,6 +247,20 @@ function murmurSyllable(
   o2.start(t);
   o1.stop(t + dur + 0.02);
   o2.stop(t + dur + 0.02);
+
+  // Emphasis “attack click” so landings are obvious over the kick-clap
+  if (style === "punch" || style === "strong") {
+    const click = ctx.createOscillator();
+    const cg = ctx.createGain();
+    click.type = "square";
+    click.frequency.value = style === "punch" ? 1600 : 1200;
+    cg.gain.setValueAtTime(0.12, t);
+    cg.gain.exponentialRampToValueAtTime(0.0001, t + 0.03);
+    click.connect(cg);
+    cg.connect(ctx.destination);
+    click.start(t);
+    click.stop(t + 0.035);
+  }
 }
 
 function wait(signal: AbortSignal, ms: number) {
@@ -150,21 +289,36 @@ function schedule(signal: AbortSignal, ms: number, fn: () => void) {
   signal.addEventListener("abort", () => clearTimeout(id), { once: true });
 }
 
+function scheduleKickClapBar(
+  ctx: AudioContext,
+  barStart: number,
+  beatSec: number,
+) {
+  // 1 kick, 2 clap, 3 kick, 4 clap
+  kickAt(ctx, barStart);
+  clapAt(ctx, barStart + beatSec);
+  kickAt(ctx, barStart + beatSec * 2);
+  clapAt(ctx, barStart + beatSec * 3);
+}
+
 /**
- * Count-in + one bar of beat-locked murmur hits.
- * Visual events are scheduled from the same AudioContext times as the sounds.
+ * Count-in + kick–clap bars + beat-locked murmur hits.
  */
 export async function playMurmurGuide(opts: {
   bpm: number;
   words: TimedGuideWord[];
+  /** @deprecated use groove — kept for callers */
   metronome?: boolean;
+  /** Kick–clap pocket under the murmur (default true) */
+  groove?: boolean;
   bars?: number;
   onEvent?: GuideListener;
 }): Promise<void> {
   stopGuide();
   const ac = new AbortController();
   activeAbort = ac;
-  const { bpm, words, metronome = true, bars = 1, onEvent } = opts;
+  const { bpm, words, bars = 1, onEvent } = opts;
+  const groove = opts.groove !== false;
   const beatSec = 60 / Math.max(40, bpm);
   const barSec = beatSec * 4;
 
@@ -175,10 +329,13 @@ export async function playMurmurGuide(opts: {
 
     const t0 = ctx.currentTime + 0.08;
 
-    // Count-in (4 beats)
+    // Count-in: hi clicks, then into the pocket
     for (let i = 0; i < 4; i++) {
       const t = t0 + i * beatSec;
-      clickAt(ctx, t, i === 0);
+      countClick(ctx, t, i === 0);
+      // Preview the groove under count-in so ear locks early
+      if (i === 0 || i === 2) kickAt(ctx, t);
+      else clapAt(ctx, t);
       schedule(ac.signal, (t - ctx.currentTime) * 1000, () =>
         onEvent?.({ kind: "countin", beat: i + 1 }),
       );
@@ -189,10 +346,10 @@ export async function playMurmurGuide(opts: {
     for (let bar = 0; bar < bars; bar++) {
       const thisBar = barStart + bar * barSec;
 
-      if (metronome) {
+      if (groove) {
+        scheduleKickClapBar(ctx, thisBar, beatSec);
         for (let i = 0; i < 4; i++) {
           const t = thisBar + i * beatSec;
-          clickAt(ctx, t, i === 0);
           schedule(ac.signal, (t - ctx.currentTime) * 1000, () =>
             onEvent?.({ kind: "beat", beat: i + 1 }),
           );
@@ -202,9 +359,10 @@ export async function playMurmurGuide(opts: {
       words.forEach((w, i) => {
         const at = thisBar + w.atSec;
         if (w.breathBefore) {
-          const bt = at - (w.breathBefore === "full" ? 0.28 : 0.14);
-          breathNoise(ctx, Math.max(thisBar, bt), w.breathBefore);
-          schedule(ac.signal, (Math.max(thisBar, bt) - ctx.currentTime) * 1000, () =>
+          const lead = w.breathBefore === "full" ? 0.4 : w.breathBefore === "quick" ? 0.22 : 0.12;
+          const bt = Math.max(thisBar, at - lead);
+          breathCue(ctx, bt, w.breathBefore);
+          schedule(ac.signal, (bt - ctx.currentTime) * 1000, () =>
             onEvent?.({
               kind: "breath",
               breath: w.breathBefore,
@@ -214,23 +372,35 @@ export async function playMurmurGuide(opts: {
         }
 
         const nextAt = words[i + 1]?.atSec ?? w.atSec + beatSec * 0.5;
-        const gap = Math.max(0.06, nextAt - w.atSec);
-        const dur = w.durSec ?? Math.min(0.36, gap * 0.85);
-        const pitch = w.emphasis ? 165 : 125 + (i % 3) * 8;
+        const gap = Math.max(0.07, nextAt - w.atSec);
+        const style = w.emphasisStyle || (w.emphasis ? "strong" : undefined);
+        const dur =
+          w.durSec ??
+          Math.min(
+            style === "stretch" ? 0.5 : 0.34,
+            gap * (style === "stretch" ? 1.1 : style === "punch" ? 0.55 : 0.8),
+          );
+        const pitch = style === "soft" ? 110 : style === "punch" ? 175 : 130 + (i % 3) * 8;
 
         murmurSyllable(ctx, at, {
           emphasis: w.emphasis,
+          style,
           durSec: dur,
           pitchHz: pitch,
         });
 
         schedule(ac.signal, (at - ctx.currentTime) * 1000, () =>
-          onEvent?.({ kind: "word", wordIndex: i, word: w.word }),
+          onEvent?.({
+            kind: "word",
+            wordIndex: i,
+            word: w.word,
+            emphasisStyle: style,
+          }),
         );
       });
     }
 
-    const endAt = barStart + bars * barSec + 0.15;
+    const endAt = barStart + bars * barSec + 0.2;
     await wait(ac.signal, Math.max(0, (endAt - ctx.currentTime) * 1000));
     if (!ac.signal.aborted) onEvent?.({ kind: "done" });
   } finally {
@@ -244,7 +414,6 @@ export async function playMurmurGuide(opts: {
 
 /**
  * Place words on an exact 16th (or triplet) grid according to flow mode.
- * This is what makes Original vs Double-time vs Triplet sound different.
  */
 export function timedWordsFromPlacement(
   placement: {
@@ -253,6 +422,7 @@ export function timedWordsFromPlacement(
     emphasis: boolean;
     pauseAfter: boolean;
     syllables?: number;
+    emphasisStyle?: EmphasisStyle;
   }[],
   bpm: number,
   mode?: string,
@@ -264,43 +434,36 @@ export function timedWordsFromPlacement(
   const times: number[] = new Array(n).fill(0);
 
   if (mode === "doubletime") {
-    // Pack entire line into beats 1–2 (8 sixteenths), rest 3–4 silent
     const slot = (beatSec * 2) / n;
     for (let i = 0; i < n; i++) times[i] = i * slot;
   } else if (mode === "triplet") {
-    // 3 slots per beat → 12 across the bar
     const trip = beatSec / 3;
     for (let i = 0; i < n; i++) {
       times[i] = Math.min(beatSec * 4 - trip, i * trip);
     }
   } else if (mode === "laidback") {
-    // Even across bar, then nudge +1/16 behind (except first)
     const sixteenth = beatSec / 4;
     for (let i = 0; i < n; i++) {
       const base = (i / n) * beatSec * 4;
       times[i] = Math.min(beatSec * 4 - sixteenth, base + (i === 0 ? 0 : sixteenth));
     }
   } else if (mode === "aggressive") {
-    // Cluster on beats 1 & 3; leave holes on 2 & into 4
     const half = Math.ceil(n / 2);
     for (let i = 0; i < n; i++) {
       if (i < half) {
-        times[i] = (i / half) * beatSec * 0.85; // beat 1 window
+        times[i] = (i / half) * beatSec * 0.85;
       } else {
         const j = i - half;
         const rest = n - half;
-        times[i] = beatSec * 2 + (j / Math.max(1, rest)) * beatSec * 0.85; // beat 3
+        times[i] = beatSec * 2 + (j / Math.max(1, rest)) * beatSec * 0.85;
       }
     }
   } else if (mode === "rhythmic") {
-    // Front-load 1–3, leave beat 4 sparse (last word near end of 3 / start of 4)
     for (let i = 0; i < n; i++) {
       const t = i / Math.max(1, n - 1);
-      // map 0→1 into 0→3.15 beats (leave space on 4)
       times[i] = t * beatSec * 3.15;
     }
   } else {
-    // original — even across full bar, snapped toward beat buckets from placement
     const byBeat: number[][] = [[], [], [], []];
     placement.forEach((p, i) => byBeat[p.beat - 1].push(i));
     for (let b = 0; b < 4; b++) {
@@ -316,20 +479,29 @@ export function timedWordsFromPlacement(
     }
   }
 
-  // Apply pauseAfter as a push of later words
   let push = 0;
   const out: TimedGuideWord[] = [];
   for (let i = 0; i < n; i++) {
     const p = placement[i];
     const atSec = times[i] + push;
-    const nextBase =
-      i + 1 < n ? times[i + 1] + push : atSec + beatSec * 0.4;
+    const nextBase = i + 1 < n ? times[i + 1] + push : atSec + beatSec * 0.4;
     const gap = Math.max(0.07, nextBase - atSec);
+    const style =
+      p.emphasisStyle ||
+      (p.emphasis
+        ? i === n - 1
+          ? "stretch"
+          : "strong"
+        : undefined);
     out.push({
       word: p.word,
       atSec,
       emphasis: p.emphasis,
-      durSec: Math.min(0.34, gap * (p.emphasis ? 0.95 : 0.75)),
+      emphasisStyle: style,
+      durSec: Math.min(
+        style === "stretch" ? 0.5 : 0.34,
+        gap * (style === "stretch" ? 1.05 : style === "punch" ? 0.5 : 0.75),
+      ),
       syllables: p.syllables,
     });
     if (p.pauseAfter) push += beatSec * 0.2;
@@ -355,24 +527,24 @@ export function timedWordsWithBreath(
     else breathBefore.set(b.afterWordIndex + 1, b.kind);
   }
 
-  // Reserve time for breaths, distribute remaining evenly
   let reserved = 0;
   for (const kind of breathBefore.values()) {
-    reserved += kind === "full" ? 0.28 : kind === "quick" ? 0.14 : 0.08;
+    reserved += kind === "full" ? 0.42 : kind === "quick" ? 0.22 : 0.12;
   }
-  const usable = Math.max(barSec * 0.5, barSec - reserved - 0.05);
+  const usable = Math.max(barSec * 0.45, barSec - reserved - 0.08);
   const step = usable / Math.max(1, words.length);
   const out: TimedGuideWord[] = [];
   let cursor = 0;
   words.forEach((word, i) => {
     const br = breathBefore.get(i);
     if (br) {
-      cursor += br === "full" ? 0.28 : br === "quick" ? 0.14 : 0.08;
+      cursor += br === "full" ? 0.42 : br === "quick" ? 0.22 : 0.12;
     }
     out.push({
       word,
       atSec: Math.min(cursor, barSec - 0.05),
       emphasis: i === words.length - 1,
+      emphasisStyle: i === words.length - 1 ? "stretch" : undefined,
       durSec: Math.min(0.32, step * 0.8),
       breathBefore: br,
     });

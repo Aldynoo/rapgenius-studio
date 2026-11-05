@@ -59,7 +59,7 @@ export function DashboardView() {
 
   return (
     <div className="space-y-8">
-      <header className="relative overflow-hidden rounded-2xl border border-[var(--line)] bg-[linear-gradient(135deg,#12151a_0%,#1a1f27_45%,#0b0d10_100%)] px-6 py-8 sm:px-10 sm:py-10">
+      <header className="relative overflow-hidden rounded-2xl border border-[var(--line)] bg-[linear-gradient(135deg,#12151a_0%,#1a1f27_45%,#0b0d10_100%)] px-4 py-7 sm:px-8 sm:py-9 md:px-10 md:py-10">
         <div
           className="pointer-events-none absolute inset-0 opacity-40"
           style={{
@@ -68,10 +68,10 @@ export function DashboardView() {
           }}
         />
         <div className="relative max-w-2xl">
-          <p className="text-[11px] font-semibold uppercase tracking-[0.2em] text-[var(--amber)]">
+          <p className="text-[10px] font-semibold uppercase tracking-[0.2em] text-[var(--amber)] sm:text-[11px]">
             RapGenius AI Studio
           </p>
-          <h1 className="panel-title mt-2 text-3xl sm:text-4xl">
+          <h1 className="panel-title mt-2 text-[1.65rem] leading-tight sm:text-3xl md:text-4xl">
             Your personal rap coach &amp; performance lab
           </h1>
           <p className="mt-3 max-w-xl text-sm leading-relaxed text-[var(--ink-muted)]">
@@ -79,7 +79,7 @@ export function DashboardView() {
             map breaths, record takes — grounded in real audio and lyric analysis,
             not fake AI scores.
           </p>
-          <div className="mt-6 flex flex-wrap gap-2">
+          <div className="mt-5 flex flex-col gap-2 sm:mt-6 sm:flex-row sm:flex-wrap">
             <Button
               onClick={() => {
                 if (!project) {
@@ -88,7 +88,7 @@ export function DashboardView() {
                 }
                 setSection("beat");
               }}
-              className="bg-[var(--amber)] text-[var(--primary-foreground)] hover:bg-[var(--amber-dim)]"
+              className="w-full bg-[var(--amber)] text-[var(--primary-foreground)] hover:bg-[var(--amber-dim)] sm:w-auto"
             >
               Start with a beat
               <ArrowRight className="ml-1 h-4 w-4" />
@@ -96,7 +96,7 @@ export function DashboardView() {
             <Button
               variant="outline"
               onClick={() => setSection("flow")}
-              className="border-[var(--line)]"
+              className="w-full border-[var(--line)] sm:w-auto"
             >
               Open Flow Coach
             </Button>

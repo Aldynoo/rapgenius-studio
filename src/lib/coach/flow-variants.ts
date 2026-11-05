@@ -130,7 +130,9 @@ function assignBeats(
       const beat = (t < 0.35 ? 1 : t < 0.5 ? 2 : t < 0.85 ? 3 : 4) as 1 | 2 | 3 | 4;
       out.push({
         beat,
-        pauseAfter: beat === 1 && i === Math.floor(n * 0.3) || beat === 3 && i === Math.floor(n * 0.75),
+        pauseAfter:
+          (beat === 1 && i === Math.floor(n * 0.3)) ||
+          (beat === 3 && i === Math.floor(n * 0.75)),
       });
     }
     return out;

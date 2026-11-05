@@ -8,7 +8,7 @@ import {
   type FlowVariant,
   type FlowVariantId,
 } from "@/lib/coach/flow-variants";
-import { stopGuide } from "@/lib/coach/murmur";
+import { stopGuide, timedWordsFromPlacement } from "@/lib/coach/murmur";
 import { analyzeBreathMap } from "@/lib/coach/breath";
 import { analyzeEmphasis } from "@/lib/coach/emphasis";
 import { buildCoachNotes } from "@/lib/coach/feedback";
@@ -60,11 +60,9 @@ export function FlowCoachView() {
     try {
       await playFlowGuide(v, bpm, {
         onEvent: (ev) => {
-          if (ev.kind === "countin") setCountBeat(ev.beat ?? null);
-          if (ev.kind === "word") {
-            setCountBeat(null);
-            setLiveWord(ev.wordIndex ?? null);
-          }
+          if (ev.kind === "countin" || ev.kind === "beat")
+            setCountBeat(ev.beat ?? null);
+          if (ev.kind === "word") setLiveWord(ev.wordIndex ?? null);
           if (ev.kind === "done") {
             setLiveWord(null);
             setCountBeat(null);
@@ -89,8 +87,9 @@ export function FlowCoachView() {
           </span>
         </div>
         <p className="mt-1 text-sm text-[var(--ink-muted)]">
-          Audition murmured words on the grid — hear <em>where</em> each word lands,
-          with emphasis spoken louder. Not a celebrity voice clone.
+          Guides are <strong className="text-[var(--ink)]">beat-locked Web Audio</strong> —
+          each syllable hits the grid for that flow (double-time packs 1–2, triplets roll,
+          laid-back sits behind). Not browser TTS, not a voice clone.
         </p>
       </header>
 
@@ -150,22 +149,28 @@ export function FlowCoachView() {
               ))}
               {!active?.placement.length && line}
             </p>
-            {countBeat != null && (
-              <div className="mt-3 flex gap-2">
-                {[1, 2, 3, 4].map((b) => (
-                  <div
-                    key={b}
-                    className={cn(
-                      "flex h-10 w-10 items-center justify-center rounded-lg font-mono",
-                      countBeat === b
-                        ? "bg-[var(--amber-soft)] text-[var(--amber)] beat-on"
-                        : "bg-[var(--bg-elevated)] text-[var(--ink-muted)]",
-                    )}
-                  >
-                    {b}
-                  </div>
-                ))}
-              </div>
+            <div className="mt-3 flex gap-2">
+              {[1, 2, 3, 4].map((b) => (
+                <div
+                  key={b}
+                  className={cn(
+                    "flex h-10 flex-1 items-center justify-center rounded-lg font-mono text-sm sm:h-11 sm:flex-none sm:w-11",
+                    countBeat === b
+                      ? "bg-[var(--amber-soft)] text-[var(--amber)] beat-on"
+                      : "bg-[var(--bg-elevated)] text-[var(--ink-muted)]",
+                  )}
+                >
+                  {b}
+                </div>
+              ))}
+            </div>
+            {active && (
+              <SixteenthStrip
+                bpm={bpm}
+                variantId={active.id}
+                placement={active.placement}
+                liveWord={liveWord}
+              />
             )}
           </div>
 
@@ -217,7 +222,7 @@ export function FlowCoachView() {
                     }}
                   >
                     <Headphones className="mr-1 h-3.5 w-3.5" />
-                    Hear murmur
+                    Hear on beat
                   </Button>
                 </div>
               </button>
@@ -233,8 +238,8 @@ export function FlowCoachView() {
               >
                 <Headphones className="mr-1.5 h-4 w-4" />
                 {auditioning
-                  ? "Murmuring…"
-                  : `Audition “${active.title}” (murmur + click)`}
+                  ? "Playing grid…"
+                  : `Audition “${active.title}” (on-beat)`}
               </Button>
               {auditioning && (
                 <Button
@@ -250,8 +255,8 @@ export function FlowCoachView() {
                 </Button>
               )}
               <div className="text-xs text-[var(--ink-muted)]">
-                4-beat count-in, then murmured lyrics locked to the arrangement.
-                Bold = emphasize.
+                4-beat count-in, then mouth-tone syllables locked to this
+                arrangement&apos;s grid. Bold = emphasize. Compare A/B to hear pocket differences.
               </div>
             </div>
           )}
@@ -316,7 +321,7 @@ export function FlowCoachView() {
                     onClick={() => audition(active)}
                   >
                     <Headphones className="mr-1 h-3.5 w-3.5" />
-                    Murmur A
+                    Play A
                   </Button>
                 </div>
               )}
@@ -340,7 +345,7 @@ export function FlowCoachView() {
                     onClick={() => audition(compare)}
                   >
                     <Headphones className="mr-1 h-3.5 w-3.5" />
-                    Murmur B
+                    Play B
                   </Button>
                 </div>
               )}
@@ -385,9 +390,57 @@ export function FlowCoachView() {
       )}
 
       <PlannedNote>
-        Murmur uses your browser&apos;s speech engine timed to the beat grid.
-        Word-level comparison to your mic take still needs STT timestamps.
+        Syllable hits are sample-accurate on the Web Audio clock. Optional spoken
+        lyric preview and mic-take alignment still need a later STT pipeline.
       </PlannedNote>
+    </div>
+  );
+}
+
+function SixteenthStrip({
+  bpm,
+  variantId,
+  placement,
+  liveWord,
+}: {
+  bpm: number;
+  variantId: string;
+  placement: FlowVariant["placement"];
+  liveWord: number | null;
+}) {
+  const timed = timedWordsFromPlacement(placement, bpm, variantId);
+  const beatSec = 60 / bpm;
+  const barSec = beatSec * 4;
+  const slots = 16;
+
+  return (
+    <div className="mt-3">
+      <div className="mb-1 flex justify-between text-[9px] font-mono uppercase tracking-wider text-[var(--ink-muted)]">
+        <span>16th grid · {variantId}</span>
+        <span>hear the holes = different flow</span>
+      </div>
+      <div className="grid grid-cols-16 gap-0.5" style={{ gridTemplateColumns: "repeat(16, minmax(0, 1fr))" }}>
+        {Array.from({ length: slots }, (_, i) => {
+          const t0 = (i / slots) * barSec;
+          const t1 = ((i + 1) / slots) * barSec;
+          const hit = timed.findIndex((w) => w.atSec >= t0 && w.atSec < t1);
+          const live = hit >= 0 && liveWord === hit;
+          return (
+            <div
+              key={i}
+              className={cn(
+                "flex h-8 items-center justify-center rounded-sm text-[8px] sm:h-9 sm:text-[9px]",
+                i % 4 === 0 ? "bg-[var(--bg-hover)]" : "bg-[var(--bg-deep)]",
+                hit >= 0 && "bg-[var(--amber-soft)] text-[var(--amber)]",
+                live && "bg-[var(--amber)] text-[var(--primary-foreground)]",
+              )}
+              title={hit >= 0 ? timed[hit].word : i % 4 === 0 ? `beat ${(i / 4) + 1}` : "rest"}
+            >
+              {hit >= 0 ? "●" : i % 4 === 0 ? "|" : ""}
+            </div>
+          );
+        })}
+      </div>
     </div>
   );
 }

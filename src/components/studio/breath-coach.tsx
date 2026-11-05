@@ -66,6 +66,7 @@ export function BreathCoachView() {
   const [liveWord, setLiveWord] = useState<number | null>(null);
   const [liveBreath, setLiveBreath] = useState<string | null>(null);
   const [playingAll, setPlayingAll] = useState(false);
+  const verseAbort = useRef(false);
 
   const lines = useMemo(
     () =>
@@ -123,9 +124,11 @@ export function BreathCoachView() {
   };
 
   const hearVerse = async () => {
+    verseAbort.current = false;
     setPlayingAll(true);
     try {
       for (let i = 0; i < map.length; i++) {
+        if (verseAbort.current) break;
         await hearBar(i);
       }
     } finally {
@@ -138,7 +141,7 @@ export function BreathCoachView() {
       <header>
         <h1 className="panel-title text-2xl">Breath Coach</h1>
         <p className="mt-1 text-sm text-[var(--ink-muted)]">
-          Hear the bar murmured with inhale cues (noise) and spoken pauses at every
+          Hear the bar with beat-locked mouth tones and inhale noise at every
           recommended breath — so you know <em>when</em>, not just where on the page.
         </p>
       </header>

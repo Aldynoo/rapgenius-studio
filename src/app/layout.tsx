@@ -1,4 +1,4 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import { JetBrains_Mono, Syne, DM_Sans } from "next/font/google";
 import "./globals.css";
 
@@ -24,6 +24,19 @@ export const metadata: Metadata = {
   title: "RapGenius AI Studio — AI Rap Coach & Performance Lab",
   description:
     "Upload beats, write bars, audition flow arrangements, map breaths, and record takes. Commercial-grade rap coaching grounded in real audio analysis.",
+  appleWebApp: {
+    capable: true,
+    statusBarStyle: "black-translucent",
+    title: "RapGenius",
+  },
+};
+
+export const viewport: Viewport = {
+  width: "device-width",
+  initialScale: 1,
+  maximumScale: 1,
+  viewportFit: "cover",
+  themeColor: "#0b0d10",
 };
 
 export default function RootLayout({

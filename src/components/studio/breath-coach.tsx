@@ -178,6 +178,7 @@ export function BreathCoachView() {
               size="sm"
               variant="outline"
               onClick={() => {
+                verseAbort.current = true;
                 stopGuide();
                 setPlayingBar(null);
                 setPlayingAll(false);

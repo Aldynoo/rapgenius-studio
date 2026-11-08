@@ -27,70 +27,109 @@ export type GuideListener = (ev: {
 }) => void;
 
 let activeAbort: AbortController | null = null;
-let activeCtx: AudioContext | null = null;
+/** Reused across plays — creating/closing a context every audition breaks mobile Safari & some Chromium builds. */
+let sharedCtx: AudioContext | null = null;
 
 export function stopGuide() {
   activeAbort?.abort();
   activeAbort = null;
-  if (activeCtx) {
-    void activeCtx.close().catch(() => undefined);
-    activeCtx = null;
+}
+
+async function getAudioContext(): Promise<AudioContext> {
+  const AC =
+    typeof window !== "undefined"
+      ? window.AudioContext ||
+        (window as unknown as { webkitAudioContext?: typeof AudioContext })
+          .webkitAudioContext
+      : undefined;
+  if (!AC) throw new Error("Web Audio is not supported in this browser");
+  if (!sharedCtx || sharedCtx.state === "closed") {
+    sharedCtx = new AC();
+  }
+  if (sharedCtx.state === "suspended") {
+    await sharedCtx.resume();
+  }
+  return sharedCtx;
+}
+
+function safeExpGain(g: AudioParam, value: number, t: number) {
+  const v = Math.max(0.0001, value);
+  try {
+    g.exponentialRampToValueAtTime(v, t);
+  } catch {
+    g.linearRampToValueAtTime(v, t);
   }
 }
 
 /** Classic rap pocket: kick on 1 & 3, clap/snare on 2 & 4 */
 function kickAt(ctx: AudioContext, t: number) {
-  const o = ctx.createOscillator();
-  const g = ctx.createGain();
-  o.type = "sine";
-  o.frequency.setValueAtTime(150, t);
-  o.frequency.exponentialRampToValueAtTime(42, t + 0.12);
-  g.gain.setValueAtTime(0.55, t);
-  g.gain.exponentialRampToValueAtTime(0.0001, t + 0.22);
-  o.connect(g);
-  g.connect(ctx.destination);
-  o.start(t);
-  o.stop(t + 0.24);
+  try {
+    const o = ctx.createOscillator();
+    const g = ctx.createGain();
+    o.type = "sine";
+    o.frequency.setValueAtTime(150, t);
+    try {
+      o.frequency.exponentialRampToValueAtTime(42, t + 0.12);
+    } catch {
+      o.frequency.linearRampToValueAtTime(42, t + 0.12);
+    }
+    g.gain.setValueAtTime(0.55, t);
+    safeExpGain(g.gain, 0.0001, t + 0.22);
+    o.connect(g);
+    g.connect(ctx.destination);
+    o.start(t);
+    o.stop(t + 0.24);
+  } catch {
+    /* ignore single-hit failures */
+  }
 }
 
 function clapAt(ctx: AudioContext, t: number) {
-  const len = Math.floor(ctx.sampleRate * 0.09);
-  const buf = ctx.createBuffer(1, len, ctx.sampleRate);
-  const data = buf.getChannelData(0);
-  for (let i = 0; i < len; i++) {
-    const env = Math.exp(-i / (ctx.sampleRate * 0.025));
-    data[i] = (Math.random() * 2 - 1) * env;
+  try {
+    const len = Math.floor(ctx.sampleRate * 0.09);
+    const buf = ctx.createBuffer(1, len, ctx.sampleRate);
+    const data = buf.getChannelData(0);
+    for (let i = 0; i < len; i++) {
+      const env = Math.exp(-i / (ctx.sampleRate * 0.025));
+      data[i] = (Math.random() * 2 - 1) * env;
+    }
+    const src = ctx.createBufferSource();
+    src.buffer = buf;
+    const bp = ctx.createBiquadFilter();
+    bp.type = "bandpass";
+    bp.frequency.value = 1800;
+    bp.Q.value = 0.9;
+    const hp = ctx.createBiquadFilter();
+    hp.type = "highpass";
+    hp.frequency.value = 700;
+    const g = ctx.createGain();
+    g.gain.setValueAtTime(0.42, t);
+    safeExpGain(g.gain, 0.0001, t + 0.1);
+    src.connect(hp);
+    hp.connect(bp);
+    bp.connect(g);
+    g.connect(ctx.destination);
+    src.start(t);
+  } catch {
+    /* ignore */
   }
-  const src = ctx.createBufferSource();
-  src.buffer = buf;
-  const bp = ctx.createBiquadFilter();
-  bp.type = "bandpass";
-  bp.frequency.value = 1800;
-  bp.Q.value = 0.9;
-  const hp = ctx.createBiquadFilter();
-  hp.type = "highpass";
-  hp.frequency.value = 700;
-  const g = ctx.createGain();
-  g.gain.setValueAtTime(0.42, t);
-  g.gain.exponentialRampToValueAtTime(0.0001, t + 0.1);
-  src.connect(hp);
-  hp.connect(bp);
-  bp.connect(g);
-  g.connect(ctx.destination);
-  src.start(t);
 }
 
 function countClick(ctx: AudioContext, t: number, accent: boolean) {
-  const o = ctx.createOscillator();
-  const g = ctx.createGain();
-  o.type = "square";
-  o.frequency.value = accent ? 1100 : 780;
-  g.gain.setValueAtTime(accent ? 0.08 : 0.045, t);
-  g.gain.exponentialRampToValueAtTime(0.0001, t + 0.04);
-  o.connect(g);
-  g.connect(ctx.destination);
-  o.start(t);
-  o.stop(t + 0.045);
+  try {
+    const o = ctx.createOscillator();
+    const g = ctx.createGain();
+    o.type = "square";
+    o.frequency.value = accent ? 1100 : 780;
+    g.gain.setValueAtTime(accent ? 0.08 : 0.045, t);
+    safeExpGain(g.gain, 0.0001, t + 0.04);
+    o.connect(g);
+    g.connect(ctx.destination);
+    o.start(t);
+    o.stop(t + 0.045);
+  } catch {
+    /* ignore */
+  }
 }
 
 /**
@@ -124,8 +163,8 @@ function breathCue(
 
   const g = ctx.createGain();
   g.gain.setValueAtTime(0.0001, t);
-  g.gain.exponentialRampToValueAtTime(amp, t + 0.04);
-  g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+  safeExpGain(g.gain, amp, t + 0.04);
+  safeExpGain(g.gain, 0.0001, t + dur);
 
   src.connect(bp);
   bp.connect(g);
@@ -139,8 +178,8 @@ function breathCue(
     o.type = "sine";
     o.frequency.value = kind === "full" ? 520 : 740;
     og.gain.setValueAtTime(0.0001, t);
-    og.gain.exponentialRampToValueAtTime(0.12, t + 0.02);
-    og.gain.exponentialRampToValueAtTime(0.0001, t + 0.08);
+    safeExpGain(og.gain, 0.12, t + 0.02);
+    safeExpGain(og.gain, 0.0001, t + 0.08);
     o.connect(og);
     og.connect(ctx.destination);
     o.start(t);
@@ -152,8 +191,8 @@ function breathCue(
       o2.type = "sine";
       o2.frequency.value = 390;
       g2.gain.setValueAtTime(0.0001, t + 0.1);
-      g2.gain.exponentialRampToValueAtTime(0.1, t + 0.12);
-      g2.gain.exponentialRampToValueAtTime(0.0001, t + 0.2);
+      safeExpGain(g2.gain, 0.1, t + 0.12);
+      safeExpGain(g2.gain, 0.0001, t + 0.2);
       o2.connect(g2);
       g2.connect(ctx.destination);
       o2.start(t + 0.1);
@@ -209,11 +248,11 @@ function murmurSyllable(
   const master = ctx.createGain();
   master.gain.setValueAtTime(0.0001, t);
   if (style === "punch") {
-    master.gain.exponentialRampToValueAtTime(peak, t + 0.006);
+    safeExpGain(master.gain, peak, t + 0.006);
   } else {
-    master.gain.exponentialRampToValueAtTime(peak, t + 0.018);
+    safeExpGain(master.gain, peak, t + 0.018);
   }
-  master.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+  safeExpGain(master.gain, 0.0001, t + dur);
   master.connect(ctx.destination);
 
   const filter = ctx.createBiquadFilter();
@@ -255,7 +294,7 @@ function murmurSyllable(
     click.type = "square";
     click.frequency.value = style === "punch" ? 1600 : 1200;
     cg.gain.setValueAtTime(0.12, t);
-    cg.gain.exponentialRampToValueAtTime(0.0001, t + 0.03);
+    safeExpGain(cg.gain, 0.0001, t + 0.03);
     click.connect(cg);
     cg.connect(ctx.destination);
     click.start(t);
@@ -322,11 +361,8 @@ export async function playMurmurGuide(opts: {
   const beatSec = 60 / Math.max(40, bpm);
   const barSec = beatSec * 4;
 
-  const ctx = new AudioContext();
-  activeCtx = ctx;
+  const ctx = await getAudioContext();
   try {
-    if (ctx.state === "suspended") await ctx.resume();
-
     const t0 = ctx.currentTime + 0.08;
 
     // Count-in: hi clicks, then into the pocket
@@ -400,14 +436,20 @@ export async function playMurmurGuide(opts: {
       });
     }
 
-    const endAt = barStart + bars * barSec + 0.2;
-    await wait(ac.signal, Math.max(0, (endAt - ctx.currentTime) * 1000));
-    if (!ac.signal.aborted) onEvent?.({ kind: "done" });
-  } finally {
-    if (activeCtx === ctx) {
-      await ctx.close().catch(() => undefined);
-      activeCtx = null;
+    if (!words.length) {
+      // Still play groove so the pocket is audible even with empty lyrics
+      await wait(ac.signal, Math.max(0, (barStart + bars * barSec - ctx.currentTime) * 1000));
+    } else {
+      const endAt = barStart + bars * barSec + 0.2;
+      await wait(ac.signal, Math.max(0, (endAt - ctx.currentTime) * 1000));
     }
+    if (!ac.signal.aborted) onEvent?.({ kind: "done" });
+  } catch (err) {
+    console.error("[RapGenius guide]", err);
+    throw err instanceof Error
+      ? err
+      : new Error("Audio guide failed — tap again (browser may need a gesture)");
+  } finally {
     if (activeAbort === ac) activeAbort = null;
   }
 }

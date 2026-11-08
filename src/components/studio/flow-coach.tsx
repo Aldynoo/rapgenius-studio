@@ -39,6 +39,24 @@ export function FlowCoachView() {
   const [countBeat, setCountBeat] = useState<number | null>(null);
   const [auditionLabel, setAuditionLabel] = useState("");
   const [liveStyle, setLiveStyle] = useState<string | null>(null);
+  const [audioError, setAudioError] = useState<string | null>(null);
+  const updateActive = useStudio((s) => s.updateActive);
+  const createProject = useStudio((s) => s.createProject);
+  const activeProjectId = useStudio((s) => s.activeProjectId);
+
+  const DEMO_LINE =
+    "I've been working every night trying to make it to the top";
+
+  const ensureDemoLyrics = () => {
+    if (lines.length) return;
+    if (!activeProjectId) createProject("Flow drill");
+    updateActive({
+      lyrics: `${DEMO_LINE}
+Never stopping never falling even when the pressure doesn't stop
+They said I'd fold under the weight I told them watch me walk
+Now every bar I write is proof I never learned to talk soft`,
+    });
+  };
 
   const line = lines[barIndex] || "";
   const variants = useMemo(() => generateFlowVariants(line), [line]);
@@ -54,6 +72,7 @@ export function FlowCoachView() {
 
   const audition = async (v: FlowVariant) => {
     stopGuide();
+    setAudioError(null);
     setAuditioning(true);
     setAuditionLabel(v.title);
     setLiveWord(null);
@@ -75,6 +94,12 @@ export function FlowCoachView() {
           }
         },
       });
+    } catch (e) {
+      setAudioError(
+        e instanceof Error
+          ? e.message
+          : "Couldn't play audio. Tap again — unmute the tab if needed.",
+      );
     } finally {
       setAuditioning(false);
       setAuditionLabel("");
@@ -101,9 +126,23 @@ export function FlowCoachView() {
       </header>
 
       {!lines.length && (
-        <div className="panel p-6 text-sm text-[var(--ink-muted)]">
-          Write lyrics in Lyric Studio first, then return here to rearrange flow
-          bar by bar.
+        <div className="panel flex flex-col gap-3 p-4 sm:flex-row sm:items-center sm:justify-between">
+          <p className="text-sm text-[var(--ink-muted)]">
+            No lyrics yet — load a drill verse to audition kick–clap + murmur, or
+            write your own in Lyric Studio.
+          </p>
+          <Button
+            className="bg-[var(--amber)] text-[var(--primary-foreground)]"
+            onClick={ensureDemoLyrics}
+          >
+            Load drill verse
+          </Button>
+        </div>
+      )}
+
+      {audioError && (
+        <div className="rounded-lg border border-[var(--red)]/40 bg-[var(--red-soft)] px-3 py-2 text-sm text-[#ffb0b0]">
+          {audioError}
         </div>
       )}
 

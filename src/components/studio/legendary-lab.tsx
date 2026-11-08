@@ -30,6 +30,7 @@ export function LegendaryLabView() {
   const [liveWord, setLiveWord] = useState<number | null>(null);
   const [liveStyle, setLiveStyle] = useState<string | null>(null);
   const [countBeat, setCountBeat] = useState<number | null>(null);
+  const [audioError, setAudioError] = useState<string | null>(null);
 
   const timed = useMemo(
     () => scheduleLegendCadence(era.example, bpm, era.id),
@@ -44,6 +45,7 @@ export function LegendaryLabView() {
 
   const hear = async () => {
     stopGuide();
+    setAudioError(null);
     setAuditioning(true);
     setLiveWord(null);
     setLiveStyle(null);
@@ -61,6 +63,12 @@ export function LegendaryLabView() {
           setCountBeat(null);
         }
       });
+    } catch (e) {
+      setAudioError(
+        e instanceof Error
+          ? e.message
+          : "Audio blocked — unmute the tab and tap Hear again.",
+      );
     } finally {
       setAuditioning(false);
       setLiveWord(null);
@@ -238,6 +246,11 @@ export function LegendaryLabView() {
             })}
           </div>
 
+          {audioError && (
+            <div className="mt-3 rounded-lg bg-[var(--red-soft)] px-3 py-2 text-sm text-[#ffb0b0]">
+              {audioError}
+            </div>
+          )}
           <div className="mt-4 flex flex-wrap gap-2">
             <Button
               disabled={auditioning}

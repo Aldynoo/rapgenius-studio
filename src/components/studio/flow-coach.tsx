@@ -248,12 +248,19 @@ Now every bar I write is proof I never learned to talk soft`,
 
           <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
             {variants.map((v) => (
-              <button
+              <div
                 key={v.id}
-                type="button"
+                role="button"
+                tabIndex={0}
                 onClick={() => setActiveId(v.id)}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter" || e.key === " ") {
+                    e.preventDefault();
+                    setActiveId(v.id);
+                  }
+                }}
                 className={cn(
-                  "panel p-4 text-left transition",
+                  "panel cursor-pointer p-4 text-left transition",
                   activeId === v.id
                     ? "border-[var(--amber)] ring-1 ring-[var(--amber)]/40"
                     : "hover:border-[var(--amber)]/30",
@@ -279,16 +286,13 @@ Now every bar I write is proof I never learned to talk soft`,
                   {v.why}
                 </p>
                 <p className="mt-1 text-[11px] text-[var(--cyan)]">{v.speedHint}</p>
-                <div
-                  className="mt-3"
-                  onClick={(e) => e.stopPropagation()}
-                  onKeyDown={(e) => e.stopPropagation()}
-                >
+                <div className="mt-3">
                   <Button
                     size="sm"
                     variant="outline"
                     disabled={auditioning}
-                    onClick={() => {
+                    onClick={(e) => {
+                      e.stopPropagation();
                       setActiveId(v.id);
                       void audition(v);
                     }}
@@ -297,7 +301,7 @@ Now every bar I write is proof I never learned to talk soft`,
                     Hear on beat
                   </Button>
                 </div>
-              </button>
+              </div>
             ))}
           </div>
 

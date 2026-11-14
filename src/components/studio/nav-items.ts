@@ -9,7 +9,6 @@ import {
   Settings,
   Sparkles,
   FolderOpen,
-  Wind,
   Dumbbell,
   type LucideIcon,
 } from "lucide-react";
@@ -27,7 +26,6 @@ export const NAV_ITEMS: NavItem[] = [
   { id: "beat", label: "Beat Analyzer", short: "Beat", icon: Disc3 },
   { id: "lyrics", label: "Lyric Studio", short: "Lyrics", icon: Sparkles },
   { id: "flow", label: "Flow Coach", short: "Flow", icon: Activity },
-  { id: "breath", label: "Breath Coach", short: "Breath", icon: Wind },
   { id: "record", label: "Recording Studio", short: "Record", icon: Mic2 },
   {
     id: "legendary",

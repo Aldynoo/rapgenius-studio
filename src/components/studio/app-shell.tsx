@@ -7,7 +7,6 @@ import { ProjectsView } from "@/components/studio/projects";
 import { BeatAnalyzerView } from "@/components/studio/beat-analyzer";
 import { LyricStudioView } from "@/components/studio/lyric-studio";
 import { FlowCoachView } from "@/components/studio/flow-coach";
-import { BreathCoachView } from "@/components/studio/breath-coach";
 import { RecordingStudioView } from "@/components/studio/recording-studio";
 import { LegendaryLabView } from "@/components/studio/legendary-lab";
 import { PracticeCenterView } from "@/components/studio/practice-center";
@@ -15,11 +14,17 @@ import { PerformanceHistoryView } from "@/components/studio/history";
 import { SettingsView } from "@/components/studio/settings";
 import { useActiveProject, useStudio } from "@/lib/project-store";
 import { Menu, X } from "lucide-react";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { cn } from "@/lib/utils";
 
 export function StudioAppShell() {
-  const section = useStudio((s) => s.section);
+  const sectionRaw = useStudio((s) => s.section);
+  const setSection = useStudio((s) => s.setSection);
+  const section =
+    (sectionRaw as string) === "breath" ? "lyrics" : sectionRaw;
+  useEffect(() => {
+    if ((sectionRaw as string) === "breath") setSection("lyrics");
+  }, [sectionRaw, setSection]);
   const project = useActiveProject();
   const [drawer, setDrawer] = useState(false);
   const [more, setMore] = useState(false);
@@ -79,7 +84,6 @@ export function StudioAppShell() {
             {section === "beat" && <BeatAnalyzerView />}
             {section === "lyrics" && <LyricStudioView />}
             {section === "flow" && <FlowCoachView />}
-            {section === "breath" && <BreathCoachView />}
             {section === "record" && <RecordingStudioView />}
             {section === "legendary" && <LegendaryLabView />}
             {section === "practice" && <PracticeCenterView />}
@@ -102,7 +106,6 @@ function sectionLabel(s: string) {
     beat: "Beat Analyzer",
     lyrics: "Lyric Studio",
     flow: "Flow Coach",
-    breath: "Breath Coach",
     record: "Recording Studio",
     legendary: "Legendary Flow Lab",
     practice: "Practice Center",

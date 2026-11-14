@@ -19,10 +19,28 @@ import {
   critiqueLyrics,
   type WordCritique,
 } from "@/lib/coach/lyric-critique";
+import {
+  analyzeBreathMap,
+  breathLabel,
+  type BreathKind,
+} from "@/lib/coach/breath";
 import { Button } from "@/components/ui/button";
 import { PlannedNote } from "@/components/studio/planned";
 import { cn } from "@/lib/utils";
 import { Wand2 } from "lucide-react";
+
+function breathChip(kind: BreathKind) {
+  switch (kind) {
+    case "full":
+      return "breath-full";
+    case "quick":
+      return "breath-quick";
+    case "optional":
+      return "breath-optional";
+    case "hard":
+      return "breath-hard";
+  }
+}
 
 const DEMO = `I've been working every night trying to make it to the top
 Never stopping, never falling even when the pressure doesn't stop
@@ -73,6 +91,11 @@ export function LyricStudioView() {
   const critique = useMemo(
     () => critiqueLyrics(cleanLines, styleId),
     [cleanLines, styleId],
+  );
+
+  const breathMap = useMemo(
+    () => analyzeBreathMap(cleanLines, bpm),
+    [cleanLines, bpm],
   );
 
   const issuesByWord = useMemo(() => {
@@ -272,7 +295,21 @@ export function LyricStudioView() {
         {/* Annotated view with red flags */}
         <div className="panel flex flex-col p-4">
           <div className="text-[10px] font-semibold uppercase tracking-wider text-[var(--ink-muted)]">
-            Coach view — red = needs work (hover)
+            Coach view — red = needs work · blue chips = breaths
+          </div>
+          <div className="mt-1 flex flex-wrap gap-1.5 text-[10px]">
+            <span className={cn("rounded px-1.5 py-0.5 font-semibold", breathChip("full"))}>
+              FULL
+            </span>
+            <span className={cn("rounded px-1.5 py-0.5 font-semibold", breathChip("quick"))}>
+              QUICK
+            </span>
+            <span className={cn("rounded px-1.5 py-0.5 font-semibold", breathChip("optional"))}>
+              OPTIONAL
+            </span>
+            <span className={cn("rounded px-1.5 py-0.5 font-semibold", breathChip("hard"))}>
+              HIGH DEMAND
+            </span>
           </div>
           <div className="studio-scroll mt-3 max-h-[360px] flex-1 space-y-3 overflow-y-auto">
             {cleanLines.length === 0 && (
@@ -289,6 +326,10 @@ export function LyricStudioView() {
                   : null;
               const words = tokenizeLine(line);
               const barIssues = critique.byBar[i]?.issues || [];
+              const breaths = breathMap[i]?.marks || [];
+              const breathAfter = new Map(
+                breaths.map((m) => [m.afterWordIndex, m]),
+              );
               return (
                 <div key={i} className="border-b border-[var(--line)]/50 pb-3">
                   <div className="mb-1 flex flex-wrap items-center gap-2 text-[10px] text-[var(--ink-muted)]">
@@ -300,6 +341,11 @@ export function LyricStudioView() {
                       )}{" "}
                       syl
                     </span>
+                    {breathMap[i] && (
+                      <span className="text-[var(--cyan)]">
+                        breath demand {Math.round(breathMap[i].demand * 100)}%
+                      </span>
+                    )}
                     {barIssues.length > 0 && (
                       <span className="rounded bg-[var(--red-soft)] px-1.5 py-0.5 font-semibold text-[#ff9a9a]">
                         {barIssues.length} flag{barIssues.length === 1 ? "" : "s"}
@@ -315,49 +361,80 @@ export function LyricStudioView() {
                     )}
                   </div>
                   <p className="text-sm leading-relaxed">
+                    {breathAfter.has(-1) && (
+                      <span
+                        className={cn(
+                          "mr-1 inline-block rounded px-1.5 py-0.5 text-[9px] font-bold",
+                          breathChip(breathAfter.get(-1)!.kind),
+                        )}
+                        title={breathAfter.get(-1)!.reason}
+                      >
+                        {breathLabel(breathAfter.get(-1)!.kind)}
+                      </span>
+                    )}
                     {words.map((w, wi) => {
                       const issues = issuesByWord.get(`${i}:${wi}`) || [];
                       const bad = issues[0];
-                      const isEnd =
-                        wi === words.length - 1 && color;
+                      const isEnd = wi === words.length - 1 && color;
+                      const br = breathAfter.get(wi);
                       return (
-                        <button
-                          key={wi}
-                          type="button"
-                          className={cn(
-                            "mr-1 inline rounded px-0.5",
-                            bad &&
-                              "bg-[var(--red-soft)] font-semibold text-[#ff7a7a] underline decoration-[#ff7a7a]/40 underline-offset-2",
-                            !bad && isEnd && "font-medium",
+                        <span key={wi}>
+                          <button
+                            type="button"
+                            className={cn(
+                              "mr-1 inline rounded px-0.5",
+                              bad &&
+                                "bg-[var(--red-soft)] font-semibold text-[#ff7a7a] underline decoration-[#ff7a7a]/40 underline-offset-2",
+                              !bad && isEnd && "font-medium",
+                            )}
+                            style={
+                              !bad && isEnd
+                                ? { color: color.fg, background: color.bg }
+                                : undefined
+                            }
+                            onMouseEnter={() => bad && setHover(bad)}
+                            onMouseLeave={() => setHover(null)}
+                            onFocus={() => bad && setHover(bad)}
+                            onBlur={() => setHover(null)}
+                            onClick={() => {
+                              const place = placements[i];
+                              let beat = 1;
+                              place?.beats.forEach((b) => {
+                                if (b.words.includes(w)) beat = b.beat;
+                              });
+                              setSelectedWord({ line: i + 1, word: w, beat });
+                              if (bad) setHover(bad);
+                            }}
+                            title={
+                              bad ? `${bad.title}: ${bad.tip}` : undefined
+                            }
+                          >
+                            {w}
+                          </button>
+                          {br && br.kind !== "hard" && (
+                            <span
+                              className={cn(
+                                "mr-1 inline-block rounded px-1.5 py-0.5 text-[9px] font-bold",
+                                breathChip(br.kind),
+                              )}
+                              title={br.reason}
+                            >
+                              {breathLabel(br.kind)}
+                            </span>
                           )}
-                          style={
-                            !bad && isEnd
-                              ? { color: color.fg, background: color.bg }
-                              : undefined
-                          }
-                          onMouseEnter={() => bad && setHover(bad)}
-                          onMouseLeave={() => setHover(null)}
-                          onFocus={() => bad && setHover(bad)}
-                          onBlur={() => setHover(null)}
-                          onClick={() => {
-                            const place = placements[i];
-                            let beat = 1;
-                            place?.beats.forEach((b) => {
-                              if (b.words.includes(w)) beat = b.beat;
-                            });
-                            setSelectedWord({ line: i + 1, word: w, beat });
-                            if (bad) setHover(bad);
-                          }}
-                          title={
-                            bad
-                              ? `${bad.title}: ${bad.tip}`
-                              : undefined
-                          }
-                        >
-                          {w}
-                        </button>
+                        </span>
                       );
                     })}
+                    {breathMap[i]?.hard && (
+                      <span
+                        className={cn(
+                          "ml-0.5 inline-block rounded px-1.5 py-0.5 text-[9px] font-bold",
+                          breathChip("hard"),
+                        )}
+                      >
+                        HIGH DEMAND
+                      </span>
+                    )}
                   </p>
                 </div>
               );
@@ -370,13 +447,66 @@ export function LyricStudioView() {
                 {hover.title}
               </div>
               <p className="mt-1 text-[var(--ink)]">{hover.tip}</p>
-              {hover.suggestion && (
-                <p className="mt-1.5 text-xs text-[var(--cyan)]">
-                  Try: {hover.suggestion}
-                </p>
-              )}
-              <p className="mt-1 text-[10px] text-[var(--ink-muted)]">
-                Bar {hover.barIndex + 1} · “{hover.word}” · {hover.kind}
+              <div className="mt-2 text-[10px] font-semibold uppercase tracking-wider text-[var(--cyan)]">
+                Better suited (keeps your narrative)
+              </div>
+              <ul className="mt-1 space-y-1.5">
+                {(hover.options || []).map((opt, oi) => (
+                  <li key={oi}>
+                    <button
+                      type="button"
+                      className="w-full rounded-md bg-[var(--bg-elevated)] px-2.5 py-1.5 text-left text-xs text-[var(--ink)] hover:bg-[var(--amber-soft)] hover:text-[var(--amber)]"
+                      onClick={() => {
+                        // Apply option if it looks like a full bar rewrite
+                        const lines = [...cleanLines];
+                        if (
+                          opt.includes("Split →") ||
+                          opt.startsWith("Rebuild") ||
+                          opt.startsWith("Keep “")
+                        ) {
+                          setHover(hover);
+                          return;
+                        }
+                        if (opt.startsWith("Trim fillers")) {
+                          const kept = tokenizeLine(lines[hover.barIndex] || "")
+                            .filter((w) => {
+                              const c = w.toLowerCase().replace(/[^a-z']/g, "");
+                              return ![
+                                "just",
+                                "like",
+                                "really",
+                                "very",
+                                "basically",
+                                "literally",
+                                "actually",
+                                "kinda",
+                                "sorta",
+                              ].includes(c);
+                            })
+                            .join(" ");
+                          lines[hover.barIndex] = kept;
+                        } else if (
+                          !opt.startsWith("Cut “") &&
+                          !opt.startsWith("Replace “") &&
+                          !opt.startsWith("(empty")
+                        ) {
+                          lines[hover.barIndex] = opt;
+                        }
+                        setLyrics(lines.join("\n"));
+                        setHover(null);
+                      }}
+                    >
+                      <span className="font-mono text-[var(--amber)]">
+                        {oi + 1}.
+                      </span>{" "}
+                      {opt}
+                    </button>
+                  </li>
+                ))}
+              </ul>
+              <p className="mt-2 text-[10px] text-[var(--ink-muted)]">
+                Bar {hover.barIndex + 1} · “{hover.word}” · {hover.kind} · click
+                an option to apply when it’s a full-line rewrite
               </p>
             </div>
           )}
@@ -464,9 +594,9 @@ export function LyricStudioView() {
       )}
 
       <PlannedNote>
-        Packing and red flags are rule-based (density, fillers, rhyme lock,
-        clichés, punchline strength) for the selected style/era — not random AI
-        scores. Upload a beat to compare lyric bars vs instrumental capacity.
+        Packing, breaths, and red flags are rule-based for the selected style (2
+        feels per legend artist). Hover a red word for what’s wrong plus 2–3
+        rewrite options you can click to apply. Upload a beat for capacity.
       </PlannedNote>
     </div>
   );

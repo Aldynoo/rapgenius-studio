@@ -15,6 +15,8 @@ export type TimedGuideWord = {
   durSec?: number;
   breathBefore?: "full" | "quick" | "optional";
   syllables?: number;
+  /** Explicit beat 1–4 when placed by a cadence engine */
+  beat?: 1 | 2 | 3 | 4;
 };
 
 export type GuideListener = (ev: {

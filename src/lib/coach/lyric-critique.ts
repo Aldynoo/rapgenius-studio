@@ -1,6 +1,6 @@
 /**
- * Deterministic lyric critique: flag weak flow / wordplay / rhyme / density
- * spots with concrete rewrite suggestions (no fake LLM scores).
+ * Deterministic lyric critique with multiple rewrite options that keep
+ * the user's narrative direction (no fake LLM scores).
  */
 
 import { countSyllables, tokenizeLine, cleanWord } from "@/lib/syllables";
@@ -21,10 +21,12 @@ export type WordCritique = {
   wordIndex: number;
   word: string;
   kind: CritiqueKind;
-  /** Short title shown before the tip */
   title: string;
   tip: string;
+  /** @deprecated use options */
   suggestion?: string;
+  /** 2–3 rewrites that still fit the bar's narrative */
+  options: string[];
 };
 
 export type BarCritiqueSummary = {
@@ -57,43 +59,104 @@ const WEAK_ENDS = new Set(
   ),
 );
 
-const CLICHE: { re: RegExp; tip: string; suggestion: string }[] = [
+const CLICHE: { re: RegExp; tip: string; options: string[] }[] = [
   {
     re: /\bin the game\b/i,
     tip: "Cliché flex — too generic for a strong bar.",
-    suggestion: "Name a concrete place, person, or object instead of “the game”.",
+    options: [
+      "in these streets / on this block / in this booth",
+      "name the city or room instead of “the game”",
+      "swap for a concrete stake (rent, charge, deal)",
+    ],
   },
   {
     re: /\bon the grind\b/i,
     tip: "Overused hustle phrase — ear tunes out.",
-    suggestion: "Show the grind (hours, unpaid bills, specific work) instead of naming it.",
+    options: [
+      "on the late shift / unpaid nights / third rewrite",
+      "show the work: “clock out then write till six”",
+      "replace with a specific hustle object (meters, trays, demos)",
+    ],
   },
   {
     re: /\brags to riches\b/i,
     tip: "Stock story arc — needs a fresh angle.",
-    suggestion: "Pick one vivid “before” detail and one “after” detail.",
+    options: [
+      "from empty fridge to… (one vivid before/after)",
+      "from borrowed coats to…",
+      "skip the idiom — paint one childhood detail + one now detail",
+    ],
   },
   {
     re: /\bmoney on my mind\b/i,
     tip: "Worn-out hook language.",
-    suggestion: "Swap for a specific number, debt, or desire object.",
+    options: [
+      "numbers on my mind / invoices on my mind",
+      "bail on my mind / rent on my mind",
+      "name the desire object instead of “money”",
+    ],
   },
 ];
 
-const FILLER_SWAPS: Record<string, string> = {
-  just: "cut “just” — the line usually hits harder without it",
-  like: "drop “like” or turn it into a real simile with a sharp image",
-  really: "delete “really” and pick a stronger verb/adjective",
-  very: "replace “very X” with a single sharper word",
-  basically: "cut “basically” — it weakens authority",
-  literally: "cut “literally” unless you’re flipping it as wordplay",
-  actually: "cut “actually” or use it only as a deliberate punch",
-  kinda: "commit — replace “kinda” with the real word",
-  sorta: "commit — replace “sorta” with the real word",
-};
-
 function endClean(word: string) {
   return cleanWord(word);
+}
+
+function rebuildBar(
+  words: string[],
+  wordIndex: number,
+  replacement: string,
+): string {
+  const next = words.slice();
+  next[wordIndex] = replacement;
+  return next.join(" ");
+}
+
+function fillerOptions(words: string[], wordIndex: string | number, word: string) {
+  const wi = Number(wordIndex);
+  const without = words.filter((_, i) => i !== wi).join(" ");
+  const c = endClean(word);
+  const swaps: Record<string, string[]> = {
+    just: ["(cut it)", "only", "still"],
+    like: ["(cut it)", "as if", "the way"],
+    really: ["(cut it)", "truly", "deadass"],
+    very: ["(cut it)", "mad", "pure"],
+    basically: ["(cut it)", "plain", "straight"],
+    literally: ["(cut it)", "for real", "word-for-word"],
+    actually: ["(cut it)", "in fact", "nah —"],
+    kinda: ["almost", "half", "(commit — pick the real word)"],
+    sorta: ["almost", "half", "(commit — pick the real word)"],
+  };
+  const alts = swaps[c] || ["(cut it)", "replace with a sharper word"];
+  return alts.map((a) =>
+    a.startsWith("(cut")
+      ? without || "(empty — rewrite the bar)"
+      : rebuildBar(words, wi, a.replace(/^\(commit.*\)$/, word)),
+  );
+}
+
+function punchOptions(words: string[], last: string): string[] {
+  const base = words.slice(0, -1).join(" ");
+  const stem = endClean(last);
+  return [
+    `${base} ${stem || "truth"}`.trim(),
+    `${base} forever`.trim(),
+    `${base} heavier`.trim(),
+    `${base} in stone`.trim(),
+  ].filter((s, i, arr) => s.split(/\s+/).length >= words.length - 1 && arr.indexOf(s) === i);
+}
+
+function rhymeOptions(words: string[], prevEnd: string): string[] {
+  const base = words.slice(0, -1).join(" ");
+  const prev = endClean(prevEnd);
+  // Cheap phonetic cousins — not a rhyming dictionary, but directional
+  const pool = [
+    prev,
+    prev.endsWith("ing") ? prev.replace(/ing$/, "in'") : `${prev}in'`,
+    prev.length > 3 ? `${prev.slice(0, -1)}y` : `${prev}y`,
+    `${prev}er`,
+  ];
+  return pool.map((p) => `${base} ${p}`.trim());
 }
 
 export function critiqueLyrics(
@@ -103,57 +166,67 @@ export function critiqueLyrics(
   const style = getStyleOption(styleId);
   const [lo, hi] = style.targetSyl;
   const flat: WordCritique[] = [];
-  const endKeys = bars.map((b) => {
+  const endWords = bars.map((b) => {
     const words = tokenizeLine(b);
-    const last = words[words.length - 1] || "";
-    return wordRhymeKey(last);
+    return words[words.length - 1] || "";
   });
+  const endKeys = endWords.map((w) => wordRhymeKey(w));
 
   bars.forEach((text, barIndex) => {
     const words = tokenizeLine(text);
     const syl = words.reduce((n, w) => n + countSyllables(w), 0);
 
-    // Density
     if (syl > hi + 2 && words.length) {
       const mid = Math.floor(words.length / 2);
+      const left = words.slice(0, mid).join(" ");
+      const right = words.slice(mid).join(" ");
       flat.push({
         barIndex,
         wordIndex: mid,
         word: words[mid],
         kind: "density",
         title: "Flow too crowded",
-        tip: `This bar is ${syl} syllables; ${style.label} wants ~${lo}–${hi}. Split the bar or cut 2–3 words.`,
-        suggestion: `Move “${words.slice(Math.max(0, mid - 1), mid + 2).join(" ")}” to the next bar or trim fillers.`,
+        tip: `This bar is ${syl} syllables; ${style.label} wants ~${lo}–${hi}.`,
+        options: [
+          `Split → Bar A: “${left}” / Bar B: “${right}”`,
+          `Trim fillers and keep: “${words.filter((w) => !FILLERS.has(endClean(w))).join(" ")}”`,
+          `Cut the middle cluster “${words.slice(Math.max(0, mid - 1), mid + 2).join(" ")}”`,
+        ],
       });
     } else if (syl > 0 && syl < lo - 2 && words.length) {
+      const last = words[words.length - 1];
       flat.push({
         barIndex,
         wordIndex: words.length - 1,
-        word: words[words.length - 1],
+        word: last,
         kind: "density",
         title: "Flow too empty",
-        tip: `Only ${syl} syllables — under ${style.label} target (${lo}–${hi}). Add image detail or an internal rhyme.`,
-        suggestion: `Extend after “${words[words.length - 1]}” with a concrete noun or multisyllabic rhyme.`,
+        tip: `Only ${syl} syllables — under ${style.label} target (${lo}–${hi}).`,
+        options: [
+          `${text} in the silence`,
+          `${text} with the lights off`,
+          `${text} — no safety net`,
+        ],
       });
     }
 
-    // Fillers
     words.forEach((word, wordIndex) => {
       const c = endClean(word);
       if (FILLERS.has(c)) {
+        const opts = fillerOptions(words, wordIndex, word);
         flat.push({
           barIndex,
           wordIndex,
           word,
           kind: "filler",
           title: "Flow not good enough",
-          tip: `“${word}” is filler — it costs a syllable without adding meaning.`,
-          suggestion: FILLER_SWAPS[c] || `Remove “${word}” and re-read the bar aloud.`,
+          tip: `“${word}” is filler — costs a syllable without adding meaning.`,
+          suggestion: opts[0],
+          options: opts.slice(0, 3),
         });
       }
     });
 
-    // Repeats inside bar
     const seen = new Map<string, number>();
     words.forEach((word, wordIndex) => {
       const c = endClean(word);
@@ -165,68 +238,74 @@ export function critiqueLyrics(
           word,
           kind: "repeat",
           title: "Wordplay not good enough",
-          tip: `“${word}” already appeared in this bar — accidental repeat, not a motif.`,
-          suggestion: `Swap the second “${word}” for a synonym or a rhyme cousin.`,
+          tip: `“${word}” already appeared in this bar — accidental repeat.`,
+          options: [
+            rebuildBar(words, wordIndex, `${c}er`),
+            rebuildBar(words, wordIndex, "echo"),
+            rebuildBar(words, wordIndex, "shadow"),
+          ],
         });
       } else {
         seen.set(c, wordIndex);
       }
     });
 
-    // Weak ending / punchline
     if (words.length) {
       const last = words[words.length - 1];
       const lc = endClean(last);
       if (WEAK_ENDS.has(lc) || (countSyllables(last) === 1 && last.length <= 2)) {
+        const opts = punchOptions(words, last);
         flat.push({
           barIndex,
           wordIndex: words.length - 1,
           word: last,
           kind: "punchline",
           title: "Punchline too weak",
-          tip: `Bar ends on “${last}” — soft landing. Strong bars end on image, verb, or rhyme meat.`,
-          suggestion: `Rewrite the ending so the last word carries meaning (e.g. a noun you can stretch).`,
+          tip: `Bar ends on “${last}” — soft landing.`,
+          suggestion: opts[0],
+          options: opts.slice(0, 3),
         });
       }
 
-      // Rhyme orphan vs neighbors
       const key = endKeys[barIndex];
-      if (key && bars.length >= 2) {
+      if (key && bars.length >= 2 && barIndex > 0) {
         const neighbors = [endKeys[barIndex - 1], endKeys[barIndex + 1]].filter(
           Boolean,
         );
         const rhymesSomeone = neighbors.some((k) => k === key);
-        if (!rhymesSomeone && barIndex > 0) {
+        if (!rhymesSomeone) {
+          const opts = rhymeOptions(words, endWords[barIndex - 1] || last);
           flat.push({
             barIndex,
             wordIndex: words.length - 1,
             word: last,
             kind: "rhyme",
             title: "Rhyme not locked",
-            tip: `“${last}” doesn’t rhyme with the bar before/after — fine if intentional, weak if you wanted couplets.`,
-            suggestion: `Try an end word that shares the vowel cluster of the previous end rhyme, or flip to an intentional AABB later.`,
+            tip: `“${last}” doesn’t rhyme with the bar before/after.`,
+            options: opts.slice(0, 3),
           });
         }
       }
     }
 
-    // Clichés on whole bar
     for (const c of CLICHE) {
       if (c.re.test(text)) {
-        const idx = words.findIndex((w) => c.re.test(w) || text.toLowerCase().includes(w.toLowerCase()));
+        const idx = Math.max(
+          0,
+          words.findIndex((w) => c.re.test(w)),
+        );
         flat.push({
           barIndex,
-          wordIndex: Math.max(0, idx),
-          word: words[Math.max(0, idx)] || words[0],
+          wordIndex: idx,
+          word: words[idx] || words[0],
           kind: "wordplay",
           title: "Wordplay not good enough",
           tip: c.tip,
-          suggestion: c.suggestion,
+          options: c.options,
         });
       }
     }
 
-    // Monotone syllable words streak (many 1-syl in a row) — flow stiffness
     let streak = 0;
     let streakStart = 0;
     words.forEach((word, wordIndex) => {
@@ -234,14 +313,28 @@ export function critiqueLyrics(
         if (streak === 0) streakStart = wordIndex;
         streak++;
         if (streak === 5) {
+          const chunk = words.slice(streakStart, streakStart + 5);
           flat.push({
             barIndex,
             wordIndex: streakStart,
             word: words[streakStart],
             kind: "flow",
             title: "Flow not good enough",
-            tip: "Five+ tiny words in a row — sounds choppy and unmusical.",
-            suggestion: `Combine “${words.slice(streakStart, streakStart + 3).join(" ")}…” into fewer, heavier words.`,
+            tip: "Five+ tiny words in a row — choppy and unmusical.",
+            options: [
+              words
+                .map((w, i) =>
+                  i === streakStart
+                    ? chunk.slice(0, 2).join("")
+                    : i > streakStart && i < streakStart + 2
+                      ? ""
+                      : w,
+                )
+                .filter(Boolean)
+                .join(" "),
+              `${words.slice(0, streakStart).join(" ")} ${chunk.join("-")} ${words.slice(streakStart + 5).join(" ")}`.trim(),
+              `Rebuild middle: keep meaning of “${chunk.join(" ")}” in 2–3 heavier words`,
+            ],
           });
         }
       } else {
@@ -250,7 +343,6 @@ export function critiqueLyrics(
     });
   });
 
-  // Cross-bar immediate word repeat
   for (let i = 1; i < bars.length; i++) {
     const a = tokenizeLine(bars[i - 1]).map(endClean);
     const b = tokenizeLine(bars[i]);
@@ -263,16 +355,34 @@ export function critiqueLyrics(
           word,
           kind: "repeat",
           title: "Echo without purpose",
-          tip: `“${word}” was already in the previous bar — feels stuck unless it’s a hook motif.`,
-          suggestion: `Change this “${word}” or turn the repeat into a deliberate anaphora (same start each bar).`,
+          tip: `“${word}” was already in the previous bar.`,
+          options: [
+            rebuildBar(b, wordIndex, "again"),
+            rebuildBar(b, wordIndex, `${c}ed`),
+            `Keep “${word}” only if it’s a deliberate hook motif — otherwise swap it`,
+          ],
         });
       }
     });
   }
 
-  const byBar: BarCritiqueSummary[] = bars.map((text, barIndex) => ({
+  // Ensure every critique has options
+  for (const f of flat) {
+    if (!f.options?.length) {
+      f.options = [
+        f.suggestion || `Rewrite around “${f.word}”`,
+        `Cut “${f.word}” and re-read the bar aloud`,
+        `Replace “${f.word}” with a concrete image from your story`,
+      ];
+    }
+  }
+
+  const byBar: BarCritiqueSummary[] = bars.map((_, barIndex) => ({
     barIndex,
-    syllables: tokenizeLine(text).reduce((n, w) => n + countSyllables(w), 0),
+    syllables: tokenizeLine(bars[barIndex] || "").reduce(
+      (n, w) => n + countSyllables(w),
+      0,
+    ),
     issues: flat.filter((f) => f.barIndex === barIndex),
   }));
 

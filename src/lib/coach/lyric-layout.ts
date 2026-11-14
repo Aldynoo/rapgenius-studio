@@ -3,7 +3,11 @@
  */
 
 import { countSyllables, tokenizeLine } from "@/lib/syllables";
-import { ARTIST_LABS, type CadenceProfileId } from "@/lib/coach/legend-cadence";
+import {
+  ARTIST_LABS,
+  normalizeProfile,
+  type CadenceProfileId,
+} from "@/lib/coach/legend-cadence";
 import type { FlowVariantId } from "@/lib/coach/flow-variants";
 import { generateFlowVariants } from "@/lib/coach/flow-variants";
 import { scheduleLegendCadence } from "@/lib/coach/legend-cadence";
@@ -87,50 +91,43 @@ export const ALL_STYLE_OPTIONS: StyleOption[] = [
 ];
 
 function eraTarget(id: string): [number, number] {
-  switch (id) {
-    case "em-sslp":
-      return [9, 13];
-    case "em-mmlp-tes":
+  switch (normalizeProfile(id)) {
+    case "em-technical":
       return [14, 18];
-    case "em-relapse":
+    case "em-raw":
+      return [9, 13];
+    case "pac-street":
+      return [9, 13];
+    case "pac-emotion":
+      return [8, 12];
+    case "big-pocket":
+      return [7, 11];
+    case "big-smooth":
+      return [8, 12];
+    case "nas-detail":
+      return [10, 14];
+    case "nas-punch":
+      return [9, 13];
+    case "kdot-story":
+      return [9, 13];
+    case "kdot-dynamic":
       return [10, 15];
-    case "em-mtbmb-tdoss":
-      return [10, 14];
-    case "pac-early":
-      return [9, 13];
-    case "pac-matw":
+    case "jay-cold":
       return [8, 12];
-    case "pac-all-eyez":
-      return [8, 12];
-    case "big-rtd":
+    case "jay-punch":
       return [7, 11];
-    case "big-lad":
-      return [8, 12];
-    case "nas-illmatic":
-      return [10, 14];
-    case "nas-stillmatic":
-      return [9, 13];
-    case "kdot-s80":
-      return [12, 16];
-    case "kdot-gkmc":
-      return [9, 13];
-    case "kdot-tpab":
-      return [9, 15];
-    case "kdot-mm":
-      return [8, 12];
-    case "jay-rd":
-      return [8, 12];
-    case "jay-blueprint":
-      return [7, 11];
-    case "jay-modern":
-      return [5, 9];
     default:
       return [10, 14];
   }
 }
 
 export function getStyleOption(id: LyricStyleId): StyleOption {
-  return ALL_STYLE_OPTIONS.find((s) => s.id === id) || FLOW_STYLE_OPTIONS[0];
+  const normalized = normalizeProfile(String(id)) as LyricStyleId;
+  return (
+    ALL_STYLE_OPTIONS.find((s) => s.id === id) ||
+    ALL_STYLE_OPTIONS.find((s) => s.id === normalized) ||
+    FLOW_STYLE_OPTIONS[0]
+  );
 }
 
 /** Flatten pasted text into words, keeping punctuation attached to tokens. */
@@ -236,17 +233,20 @@ export function placeBarsOnBeats(
       { beat: 4, words: [] },
     ];
 
-    const isEra = ERA_STYLE_OPTIONS.some((e) => e.id === styleId);
+    const isEra =
+      ERA_STYLE_OPTIONS.some((e) => e.id === styleId) ||
+      ARTIST_LABS.some((a) => a.eras.some((e) => e.id === styleId));
     if (isEra) {
       const timed = scheduleLegendCadence(
         text,
         bpm,
-        styleId as CadenceProfileId,
+        normalizeProfile(styleId as string) as CadenceProfileId,
       );
-      const beatSec = 60 / bpm;
       for (const tw of timed) {
-        const b = (Math.min(4, Math.floor(tw.atSec / beatSec) + 1) ||
-          1) as 1 | 2 | 3 | 4;
+        const b =
+          tw.beat ||
+          ((Math.min(4, Math.floor(tw.atSec / (60 / bpm)) + 1) ||
+            1) as 1 | 2 | 3 | 4);
         beats[b - 1].words.push(tw.word);
       }
     } else {

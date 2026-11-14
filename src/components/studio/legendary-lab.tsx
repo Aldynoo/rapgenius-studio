@@ -93,9 +93,8 @@ export function LegendaryLabView() {
       <header>
         <h1 className="panel-title text-2xl sm:text-3xl">Legendary Flow Lab</h1>
         <p className="mt-1 text-sm text-[var(--ink-muted)]">
-          Era-accurate <strong className="text-[var(--ink)]">cadence engines</strong> on a
-          kick–clap pocket — hear how SSLP sits different from Relapse, Blueprint from
-          Reasonable Doubt. Technique only, never copyrighted lyrics or voice clones.
+          Two feels per artist on a kick–clap pocket — Pac street vs emotion, Em
+          technical vs raw, etc. Technique only, never copyrighted lyrics or voice clones.
         </p>
       </header>
 

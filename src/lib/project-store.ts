@@ -16,7 +16,6 @@ export type StudioSection =
   | "beat"
   | "lyrics"
   | "flow"
-  | "breath"
   | "record"
   | "legendary"
   | "practice"

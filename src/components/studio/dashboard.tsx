@@ -7,7 +7,6 @@ import {
   Mic2,
   Sparkles,
   Activity,
-  Wind,
   ArrowRight,
 } from "lucide-react";
 
@@ -22,7 +21,7 @@ const STEPS = [
   {
     n: "02",
     title: "Write lyrics",
-    body: "Bars, syllables, rhyme colors, punchline & emphasis tips.",
+    body: "Pack by style/era, red coaching flags, breath marks on the bars.",
     section: "lyrics" as const,
     icon: Sparkles,
   },
@@ -35,13 +34,6 @@ const STEPS = [
   },
   {
     n: "04",
-    title: "Map your breath",
-    body: "Full / quick / optional / high-demand markers on every line.",
-    section: "breath" as const,
-    icon: Wind,
-  },
-  {
-    n: "05",
     title: "Record takes",
     body: "Mic input, count-in, beat under vocals, take list for later comps.",
     section: "record" as const,

@@ -457,39 +457,48 @@ export function LyricStudioView() {
                       type="button"
                       className="w-full rounded-md bg-[var(--bg-elevated)] px-2.5 py-1.5 text-left text-xs text-[var(--ink)] hover:bg-[var(--amber-soft)] hover:text-[var(--amber)]"
                       onClick={() => {
-                        // Apply option if it looks like a full bar rewrite
                         const lines = [...cleanLines];
-                        if (
-                          opt.includes("Split →") ||
-                          opt.startsWith("Rebuild") ||
-                          opt.startsWith("Keep “")
-                        ) {
-                          setHover(hover);
-                          return;
-                        }
-                        if (opt.startsWith("Trim fillers")) {
-                          const kept = tokenizeLine(lines[hover.barIndex] || "")
-                            .filter((w) => {
-                              const c = w.toLowerCase().replace(/[^a-z']/g, "");
-                              return ![
-                                "just",
-                                "like",
-                                "really",
-                                "very",
-                                "basically",
-                                "literally",
-                                "actually",
-                                "kinda",
-                                "sorta",
-                              ].includes(c);
-                            })
-                            .join(" ");
-                          lines[hover.barIndex] = kept;
+                        const bar = lines[hover.barIndex] || "";
+                        // Split suggestion: apply first half as this bar
+                        if (opt.includes("Split →")) {
+                          const m = opt.match(/Bar A: “([^”]+)”/);
+                          if (m) lines[hover.barIndex] = m[1];
+                          const m2 = opt.match(/Bar B: “([^”]+)”/);
+                          if (m2) lines.splice(hover.barIndex + 1, 0, m2[1]);
+                        } else if (opt.startsWith("Trim fillers")) {
+                          const m = opt.match(/keep: “([^”]+)”/);
+                          lines[hover.barIndex] = m
+                            ? m[1]
+                            : tokenizeLine(bar)
+                                .filter((w) => {
+                                  const c = w
+                                    .toLowerCase()
+                                    .replace(/[^a-z']/g, "");
+                                  return ![
+                                    "just",
+                                    "like",
+                                    "really",
+                                    "very",
+                                    "basically",
+                                    "literally",
+                                    "actually",
+                                    "kinda",
+                                    "sorta",
+                                  ].includes(c);
+                                })
+                                .join(" ");
+                        } else if (opt.startsWith("Cut the middle")) {
+                          const words = tokenizeLine(bar);
+                          const mid = Math.floor(words.length / 2);
+                          lines[hover.barIndex] = [
+                            ...words.slice(0, Math.max(0, mid - 1)),
+                            ...words.slice(mid + 2),
+                          ].join(" ");
                         } else if (
-                          !opt.startsWith("Cut “") &&
-                          !opt.startsWith("Replace “") &&
-                          !opt.startsWith("(empty")
+                          !opt.startsWith("(empty") &&
+                          !opt.startsWith("Keep “")
                         ) {
+                          // Prefer applying a full rewritten bar
                           lines[hover.barIndex] = opt;
                         }
                         setLyrics(lines.join("\n"));

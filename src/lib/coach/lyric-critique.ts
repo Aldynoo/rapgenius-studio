@@ -59,44 +59,41 @@ const WEAK_ENDS = new Set(
   ),
 );
 
-const CLICHE: { re: RegExp; tip: string; options: string[] }[] = [
+const CLICHE: {
+  re: RegExp;
+  tip: string;
+  /** replacements that keep the bar’s meaning but kill the stock phrase */
+  swaps: string[];
+}[] = [
   {
     re: /\bin the game\b/i,
     tip: "Cliché flex — too generic for a strong bar.",
-    options: [
-      "in these streets / on this block / in this booth",
-      "name the city or room instead of “the game”",
-      "swap for a concrete stake (rent, charge, deal)",
-    ],
+    swaps: ["in these streets", "on this block", "in this booth"],
   },
   {
     re: /\bon the grind\b/i,
     tip: "Overused hustle phrase — ear tunes out.",
-    options: [
-      "on the late shift / unpaid nights / third rewrite",
-      "show the work: “clock out then write till six”",
-      "replace with a specific hustle object (meters, trays, demos)",
-    ],
+    swaps: ["on the late shift", "through unpaid nights", "on the third rewrite"],
   },
   {
     re: /\brags to riches\b/i,
     tip: "Stock story arc — needs a fresh angle.",
-    options: [
-      "from empty fridge to… (one vivid before/after)",
-      "from borrowed coats to…",
-      "skip the idiom — paint one childhood detail + one now detail",
+    swaps: [
+      "from empty fridge to full fridge",
+      "from borrowed coats to my own",
+      "from nothing counted to everything owed",
     ],
   },
   {
     re: /\bmoney on my mind\b/i,
     tip: "Worn-out hook language.",
-    options: [
-      "numbers on my mind / invoices on my mind",
-      "bail on my mind / rent on my mind",
-      "name the desire object instead of “money”",
-    ],
+    swaps: ["numbers on my mind", "rent on my mind", "bail on my mind"],
   },
 ];
+
+function swapPhrase(text: string, re: RegExp, swap: string): string {
+  return text.replace(re, swap).replace(/\s+/g, " ").trim();
+}
 
 function endClean(word: string) {
   return cleanWord(word);
@@ -301,7 +298,7 @@ export function critiqueLyrics(
           kind: "wordplay",
           title: "Wordplay not good enough",
           tip: c.tip,
-          options: c.options,
+          options: c.swaps.map((s) => swapPhrase(text, c.re, s)).slice(0, 3),
         });
       }
     }
@@ -333,7 +330,13 @@ export function critiqueLyrics(
                 .filter(Boolean)
                 .join(" "),
               `${words.slice(0, streakStart).join(" ")} ${chunk.join("-")} ${words.slice(streakStart + 5).join(" ")}`.trim(),
-              `Rebuild middle: keep meaning of “${chunk.join(" ")}” in 2–3 heavier words`,
+              [
+                ...words.slice(0, streakStart),
+                chunk.slice(0, 3).join(" "),
+                ...words.slice(streakStart + 5),
+              ]
+                .filter(Boolean)
+                .join(" "),
             ],
           });
         }
@@ -359,22 +362,25 @@ export function critiqueLyrics(
           options: [
             rebuildBar(b, wordIndex, "again"),
             rebuildBar(b, wordIndex, `${c}ed`),
-            `Keep “${word}” only if it’s a deliberate hook motif — otherwise swap it`,
+            rebuildBar(b, wordIndex, "shadow"),
           ],
         });
       }
     });
   }
 
-  // Ensure every critique has options
+  // Ensure every critique has 2–3 real bar options that keep the narrative
   for (const f of flat) {
     if (!f.options?.length) {
+      const bar = bars[f.barIndex] || "";
+      const ws = tokenizeLine(bar);
       f.options = [
-        f.suggestion || `Rewrite around “${f.word}”`,
-        `Cut “${f.word}” and re-read the bar aloud`,
-        `Replace “${f.word}” with a concrete image from your story`,
-      ];
+        f.suggestion || rebuildBar(ws, f.wordIndex, `${endClean(f.word)}ed`),
+        rebuildBar(ws, f.wordIndex, "truth"),
+        rebuildBar(ws, f.wordIndex, "weight"),
+      ].slice(0, 3);
     }
+    f.options = f.options.filter(Boolean).slice(0, 3);
   }
 
   const byBar: BarCritiqueSummary[] = bars.map((_, barIndex) => ({

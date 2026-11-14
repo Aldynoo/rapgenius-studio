@@ -58,6 +58,8 @@ export type RapProject = {
   beatFileName: string | null;
   bpmOverride: number | null;
   notes: string;
+  /** Flow Coach style or Legendary era id */
+  lyricStyleId?: string;
 };
 
 type StudioState = {
@@ -101,6 +103,7 @@ function emptyProject(name: string): RapProject {
     beatFileName: null,
     bpmOverride: null,
     notes: "",
+    lyricStyleId: "auto",
   };
 }
 

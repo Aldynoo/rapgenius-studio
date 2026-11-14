@@ -6,10 +6,23 @@ import { countSyllables, tokenizeLine } from "@/lib/syllables";
 import { buildRhymeAnalysis } from "@/lib/rhyme";
 import { buildSongRhymeMap, activeRhymeKeys } from "@/lib/rhyme-words";
 import { rhymeColor } from "@/lib/rhyme-colors";
-import { distributeToBeats } from "@/lib/beats";
-import { analyzeEmphasis } from "@/lib/coach/emphasis";
+import {
+  ALL_STYLE_OPTIONS,
+  beatBarCapacity,
+  getStyleOption,
+  packLyricsToBars,
+  placeBarsOnBeats,
+  type LyricStyleId,
+} from "@/lib/coach/lyric-layout";
+import {
+  critiqueKey,
+  critiqueLyrics,
+  type WordCritique,
+} from "@/lib/coach/lyric-critique";
 import { Button } from "@/components/ui/button";
 import { PlannedNote } from "@/components/studio/planned";
+import { cn } from "@/lib/utils";
+import { Wand2 } from "lucide-react";
 
 const DEMO = `I've been working every night trying to make it to the top
 Never stopping, never falling even when the pressure doesn't stop
@@ -21,6 +34,10 @@ export function LyricStudioView() {
   const updateActive = useStudio((s) => s.updateActive);
   const createProject = useStudio((s) => s.createProject);
   const setActiveProject = useStudio((s) => s.setActiveProject);
+  const beatAnalysis = useStudio((s) => s.beatAnalysis);
+
+  const [draft, setDraft] = useState("");
+  const [hover, setHover] = useState<WordCritique | null>(null);
   const [selectedWord, setSelectedWord] = useState<{
     line: number;
     word: string;
@@ -28,15 +45,18 @@ export function LyricStudioView() {
   } | null>(null);
 
   const lyrics = project?.lyrics ?? "";
-  const lines = useMemo(
+  const styleId = (project?.lyricStyleId || "auto") as LyricStyleId;
+  const style = getStyleOption(styleId);
+  const bpm = project?.bpmOverride || beatAnalysis?.bpm || 90;
+
+  const cleanLines = useMemo(
     () =>
       lyrics
         .split("\n")
-        .map((l) => l.trimEnd())
-        .filter((l, i, arr) => l.length > 0 || (i > 0 && arr[i - 1].length > 0)),
+        .map((l) => l.trim())
+        .filter(Boolean),
     [lyrics],
   );
-  const cleanLines = lines.filter((l) => l.trim());
 
   const rhyme = useMemo(() => buildRhymeAnalysis(cleanLines), [cleanLines]);
   const songMap = useMemo(() => buildSongRhymeMap(cleanLines), [cleanLines]);
@@ -44,7 +64,39 @@ export function LyricStudioView() {
     () => activeRhymeKeys(songMap.keyToLetter, songMap.keys),
     [songMap],
   );
-  const emphasis = useMemo(() => analyzeEmphasis(cleanLines), [cleanLines]);
+
+  const placements = useMemo(
+    () => placeBarsOnBeats(cleanLines, styleId, bpm),
+    [cleanLines, styleId, bpm],
+  );
+
+  const critique = useMemo(
+    () => critiqueLyrics(cleanLines, styleId),
+    [cleanLines, styleId],
+  );
+
+  const issuesByWord = useMemo(() => {
+    const map = new Map<string, WordCritique[]>();
+    for (const c of critique.flat) {
+      const k = `${c.barIndex}:${c.wordIndex}`;
+      if (!map.has(k)) map.set(k, []);
+      map.get(k)!.push(c);
+    }
+    return map;
+  }, [critique]);
+
+  const capacity = beatBarCapacity(
+    beatAnalysis?.durationSec,
+    bpm,
+    beatAnalysis?.barTimes.length,
+  );
+  const barCount = cleanLines.length;
+  const totalSyl = cleanLines.reduce(
+    (n, l) => n + tokenizeLine(l).reduce((a, w) => a + countSyllables(w), 0),
+    0,
+  );
+  const room =
+    capacity == null ? null : capacity - barCount;
 
   const ensureProject = () => {
     if (!project) {
@@ -58,179 +110,396 @@ export function LyricStudioView() {
     updateActive({ lyrics: value });
   };
 
+  const setStyle = (id: LyricStyleId) => {
+    ensureProject();
+    updateActive({ lyricStyleId: id });
+  };
+
+  const applyPack = (raw?: string) => {
+    ensureProject();
+    const source = raw ?? (draft.trim() ? draft : lyrics);
+    const packed = packLyricsToBars(source, styleId);
+    setLyrics(packed.text);
+    setDraft("");
+  };
+
+  const groupedStyles = useMemo(() => {
+    const groups = new Map<string, typeof ALL_STYLE_OPTIONS>();
+    for (const s of ALL_STYLE_OPTIONS) {
+      if (!groups.has(s.group)) groups.set(s.group, []);
+      groups.get(s.group)!.push(s);
+    }
+    return [...groups.entries()];
+  }, []);
+
   return (
     <div className="space-y-5">
       <header className="flex flex-wrap items-end justify-between gap-3">
         <div>
-          <h1 className="panel-title text-2xl">Lyric Studio</h1>
+          <h1 className="panel-title text-2xl sm:text-3xl">Lyric Studio</h1>
           <p className="mt-1 text-sm text-[var(--ink-muted)]">
-            Write or paste bars. Syllables, beat buckets, rhyme colors, and emphasis
-            tips update live. No censorship of hip-hop slang.
+            Paste any text → pack into bars for your chosen flow/era. Red words
+            need work — hover for why and what to change.
           </p>
         </div>
-        <Button
-          size="sm"
-          variant="outline"
-          onClick={() => setLyrics(DEMO)}
-        >
+        <Button size="sm" variant="outline" onClick={() => setLyrics(DEMO)}>
           Load example verse
         </Button>
       </header>
 
+      {/* Style picker */}
+      <div className="panel space-y-3 p-4">
+        <div className="text-[10px] font-semibold uppercase tracking-wider text-[var(--ink-muted)]">
+          Rap style / era (drives bar length + beat placement)
+        </div>
+        <div className="studio-scroll flex gap-2 overflow-x-auto pb-1">
+          {groupedStyles.map(([group, opts]) => (
+            <div key={group} className="shrink-0">
+              <div className="mb-1 px-1 text-[9px] uppercase tracking-wider text-[var(--ink-muted)]">
+                {group}
+              </div>
+              <div className="flex gap-1.5">
+                {opts.map((s) => (
+                  <button
+                    key={s.id}
+                    type="button"
+                    title={s.blurb}
+                    onClick={() => setStyle(s.id)}
+                    className={cn(
+                      "rounded-lg px-2.5 py-1.5 text-left text-[11px] font-medium transition",
+                      styleId === s.id
+                        ? "bg-[var(--amber)] text-[var(--primary-foreground)]"
+                        : "bg-[var(--bg-elevated)] text-[var(--ink-muted)] hover:text-[var(--ink)]",
+                    )}
+                  >
+                    {s.label}
+                  </button>
+                ))}
+              </div>
+            </div>
+          ))}
+        </div>
+        <p className="text-xs text-[var(--ink-muted)]">
+          <span className="text-[var(--amber)]">{style.label}</span> — {style.blurb}{" "}
+          · target {style.targetSyl[0]}–{style.targetSyl[1]} syl/bar
+        </p>
+      </div>
+
+      {/* Bar capacity meter */}
+      <div className="grid gap-3 sm:grid-cols-3">
+        <Meter
+          label="Your bars"
+          value={String(barCount)}
+          sub={`${totalSyl} syllables total`}
+          tone="amber"
+        />
+        <Meter
+          label="Beat can hold"
+          value={capacity == null ? "—" : String(capacity)}
+          sub={
+            beatAnalysis
+              ? `${beatAnalysis.fileName} · ${bpm} BPM · ${beatAnalysis.durationSec.toFixed(0)}s`
+              : "Upload a beat to lock capacity"
+          }
+          tone="cyan"
+        />
+        <Meter
+          label="Room left"
+          value={
+            room == null ? "—" : room >= 0 ? `${room} bars` : `${Math.abs(room)} over`
+          }
+          sub={
+            room == null
+              ? "Load instrumental in Beat Analyzer"
+              : room >= 0
+                ? "Lyrics fit the instrumental length"
+                : "Trim bars or use a longer beat"
+          }
+          tone={room != null && room < 0 ? "red" : "green"}
+        />
+      </div>
+
+      {/* Paste → pack */}
+      <div className="panel space-y-3 p-4">
+        <div className="text-[10px] font-semibold uppercase tracking-wider text-[var(--ink-muted)]">
+          Paste raw lyrics (any line breaks)
+        </div>
+        <textarea
+          value={draft}
+          onChange={(e) => setDraft(e.target.value)}
+          placeholder="Dump your whole verse/song here — then pack into bars for the selected style…"
+          className="studio-scroll min-h-[120px] w-full resize-y rounded-lg border border-[var(--line)] bg-[var(--bg-deep)] p-3 font-mono text-sm leading-relaxed text-[var(--ink)] outline-none focus:border-[var(--amber)]/50"
+        />
+        <div className="flex flex-wrap gap-2">
+          <Button
+            className="bg-[var(--amber)] text-[var(--primary-foreground)]"
+            onClick={() => applyPack()}
+            disabled={!draft.trim() && !lyrics.trim()}
+          >
+            <Wand2 className="mr-1.5 h-4 w-4" />
+            Pack into bars ({style.label})
+          </Button>
+          <Button
+            variant="outline"
+            onClick={() => applyPack(lyrics)}
+            disabled={!lyrics.trim()}
+          >
+            Re-pack current lyrics
+          </Button>
+        </div>
+      </div>
+
       <div className="grid gap-4 lg:grid-cols-2">
+        {/* Editable bars */}
         <div className="panel flex flex-col p-3">
+          <div className="mb-2 flex items-center justify-between text-[10px] font-semibold uppercase tracking-wider text-[var(--ink-muted)]">
+            <span>Bars (one per line)</span>
+            <span>
+              {barCount} / {capacity ?? "?"} bars
+            </span>
+          </div>
           <textarea
             value={lyrics}
             onChange={(e) => setLyrics(e.target.value)}
-            placeholder="One bar per line…"
+            placeholder="Packed bars appear here — edit freely…"
             className="studio-scroll min-h-[280px] flex-1 resize-y rounded-lg border border-[var(--line)] bg-[var(--bg-deep)] p-3 font-mono text-sm leading-relaxed text-[var(--ink)] outline-none focus:border-[var(--amber)]/50"
           />
           <div className="mt-2 text-xs text-[var(--ink-muted)]">
-            {cleanLines.length} bars ·{" "}
-            {cleanLines.reduce(
-              (n, l) =>
-                n + tokenizeLine(l).reduce((a, w) => a + countSyllables(w), 0),
-              0,
-            )}{" "}
-            syllables · rhyme: {rhyme.dominantName}
+            {critique.flat.length} coaching flags · rhyme: {rhyme.dominantName}
           </div>
         </div>
 
-        <div className="panel studio-scroll max-h-[420px] space-y-3 overflow-y-auto p-4">
+        {/* Annotated view with red flags */}
+        <div className="panel flex flex-col p-4">
           <div className="text-[10px] font-semibold uppercase tracking-wider text-[var(--ink-muted)]">
-            Colored rhymes + emphasis
+            Coach view — red = needs work (hover)
           </div>
-          {cleanLines.length === 0 && (
-            <p className="text-sm text-[var(--ink-muted)]">
-              Lyrics appear here with rhyme highlighting once you write a few lines.
-            </p>
-          )}
-          {cleanLines.map((line, i) => {
-            const letter = songMap.letters[i];
-            const key = songMap.keys[i];
-            const color =
-              key && active.has(key) && letter !== "–"
-                ? rhymeColor(letter)
-                : null;
-            const tips = emphasis[i]?.tips || [];
-            const tipIdx = new Map(tips.map((t) => [t.wordIndex, t]));
-            return (
-              <div key={i} className="border-b border-[var(--line)]/60 pb-3">
-                <div className="mb-1 flex items-center gap-2 text-[10px] text-[var(--ink-muted)]">
-                  <span className="font-mono">Bar {i + 1}</span>
-                  <span>
-                    {tokenizeLine(line).reduce((a, w) => a + countSyllables(w), 0)} syl
-                  </span>
-                  {color && (
-                    <span
-                      className="rounded px-1.5 py-0.5 font-semibold"
-                      style={{
-                        background: color.bg,
-                        color: color.fg,
-                      }}
-                    >
-                      end rhyme {letter}
+          <div className="studio-scroll mt-3 max-h-[360px] flex-1 space-y-3 overflow-y-auto">
+            {cleanLines.length === 0 && (
+              <p className="text-sm text-[var(--ink-muted)]">
+                Pack or write lyrics to see red flags and beat placement.
+              </p>
+            )}
+            {cleanLines.map((line, i) => {
+              const letter = songMap.letters[i];
+              const key = songMap.keys[i];
+              const color =
+                key && active.has(key) && letter !== "–"
+                  ? rhymeColor(letter)
+                  : null;
+              const words = tokenizeLine(line);
+              const barIssues = critique.byBar[i]?.issues || [];
+              return (
+                <div key={i} className="border-b border-[var(--line)]/50 pb-3">
+                  <div className="mb-1 flex flex-wrap items-center gap-2 text-[10px] text-[var(--ink-muted)]">
+                    <span className="font-mono">Bar {i + 1}</span>
+                    <span>
+                      {tokenizeLine(line).reduce(
+                        (a, w) => a + countSyllables(w),
+                        0,
+                      )}{" "}
+                      syl
                     </span>
-                  )}
-                </div>
-                <p className="text-sm leading-relaxed">
-                  {tokenizeLine(line).map((w, wi) => {
-                    const tip = tipIdx.get(wi);
-                    const isEnd =
-                      wi === tokenizeLine(line).length - 1 && color;
-                    return (
-                      <button
-                        key={wi}
-                        type="button"
-                        onClick={() => {
-                          const dist = distributeToBeats(line);
-                          let beat = 1;
-                          dist.beats.forEach((b, bi) => {
-                            if (b.words.includes(w)) beat = bi + 1;
-                          });
-                          setSelectedWord({ line: i + 1, word: w, beat });
-                        }}
-                        className="mr-1 inline rounded px-0.5 hover:bg-[var(--bg-hover)]"
-                        style={
-                          isEnd
-                            ? { color: color.fg, background: color.bg }
-                            : tip
-                              ? {
-                                  fontWeight: 700,
-                                  color:
-                                    tip.style === "soft"
-                                      ? "#9adfff"
-                                      : "var(--amber)",
-                                }
-                              : undefined
-                        }
-                        title={tip?.tip}
+                    {barIssues.length > 0 && (
+                      <span className="rounded bg-[var(--red-soft)] px-1.5 py-0.5 font-semibold text-[#ff9a9a]">
+                        {barIssues.length} flag{barIssues.length === 1 ? "" : "s"}
+                      </span>
+                    )}
+                    {color && (
+                      <span
+                        className="rounded px-1.5 py-0.5 font-semibold"
+                        style={{ background: color.bg, color: color.fg }}
                       >
-                        {tip?.style === "strong" || tip?.style === "aggressive"
-                          ? w.toUpperCase()
-                          : w}
-                      </button>
-                    );
-                  })}
-                </p>
-                {emphasis[i]?.punchlineWeak && (
-                  <p className="mt-1 text-xs text-[var(--yellow)]">
-                    Weak landing — stretch or pause before the last word.
+                        end {letter}
+                      </span>
+                    )}
+                  </div>
+                  <p className="text-sm leading-relaxed">
+                    {words.map((w, wi) => {
+                      const issues = issuesByWord.get(`${i}:${wi}`) || [];
+                      const bad = issues[0];
+                      const isEnd =
+                        wi === words.length - 1 && color;
+                      return (
+                        <button
+                          key={wi}
+                          type="button"
+                          className={cn(
+                            "mr-1 inline rounded px-0.5",
+                            bad &&
+                              "bg-[var(--red-soft)] font-semibold text-[#ff7a7a] underline decoration-[#ff7a7a]/40 underline-offset-2",
+                            !bad && isEnd && "font-medium",
+                          )}
+                          style={
+                            !bad && isEnd
+                              ? { color: color.fg, background: color.bg }
+                              : undefined
+                          }
+                          onMouseEnter={() => bad && setHover(bad)}
+                          onMouseLeave={() => setHover(null)}
+                          onFocus={() => bad && setHover(bad)}
+                          onBlur={() => setHover(null)}
+                          onClick={() => {
+                            const place = placements[i];
+                            let beat = 1;
+                            place?.beats.forEach((b) => {
+                              if (b.words.includes(w)) beat = b.beat;
+                            });
+                            setSelectedWord({ line: i + 1, word: w, beat });
+                            if (bad) setHover(bad);
+                          }}
+                          title={
+                            bad
+                              ? `${bad.title}: ${bad.tip}`
+                              : undefined
+                          }
+                        >
+                          {w}
+                        </button>
+                      );
+                    })}
                   </p>
-                )}
+                </div>
+              );
+            })}
+          </div>
+
+          {hover && (
+            <div className="mt-3 rounded-lg border border-[var(--red)]/35 bg-[var(--bg-deep)] p-3 text-sm">
+              <div className="text-[10px] font-bold uppercase tracking-wider text-[#ff9a9a]">
+                {hover.title}
               </div>
-            );
-          })}
+              <p className="mt-1 text-[var(--ink)]">{hover.tip}</p>
+              {hover.suggestion && (
+                <p className="mt-1.5 text-xs text-[var(--cyan)]">
+                  Try: {hover.suggestion}
+                </p>
+              )}
+              <p className="mt-1 text-[10px] text-[var(--ink-muted)]">
+                Bar {hover.barIndex + 1} · “{hover.word}” · {hover.kind}
+              </p>
+            </div>
+          )}
         </div>
       </div>
 
-      {selectedWord && (
-        <div className="panel p-4 text-sm">
-          <span className="text-[var(--amber)] font-medium">
-            “{selectedWord.word}”
-          </span>{" "}
-          → bar {selectedWord.line}, estimated beat {selectedWord.beat} (even
-          distribution until you pick a Flow Coach arrangement).
+      {/* Beat grid for style */}
+      <div className="panel p-4">
+        <div className="panel-title text-base">
+          Beat placement · {style.label}
+        </div>
+        <p className="mt-1 text-xs text-[var(--ink-muted)]">
+          Words bucketed to kicks (1,3) / claps (2,4) for this style. Click a
+          flagged word above to focus.
+        </p>
+        <div className="mt-3 space-y-2">
+          {placements.slice(0, 16).map((row) => (
+            <div
+              key={row.barIndex}
+              className="grid grid-cols-[2.25rem_1fr_1fr_1fr_1fr_2.5rem] gap-1 text-xs"
+            >
+              <div className="font-mono text-[var(--ink-muted)]">
+                {row.barIndex + 1}
+              </div>
+              {row.beats.map((b) => (
+                <div
+                  key={b.beat}
+                  className={cn(
+                    "rounded bg-[var(--bg-elevated)] px-1.5 py-1",
+                    selectedWord?.line === row.barIndex + 1 &&
+                      selectedWord.beat === b.beat &&
+                      "ring-1 ring-[var(--amber)]",
+                  )}
+                >
+                  <div className="text-[9px] text-[var(--ink-muted)]">
+                    {b.beat} {b.beat % 2 === 1 ? "kick" : "clap"}
+                  </div>
+                  <div className="truncate text-[var(--ink)]">
+                    {b.words.join(" ") || "—"}
+                  </div>
+                </div>
+              ))}
+              <div
+                className={cn(
+                  "flex items-center justify-end font-mono",
+                  row.syllables > style.targetSyl[1]
+                    ? "text-[var(--red)]"
+                    : row.syllables < style.targetSyl[0]
+                      ? "text-[var(--yellow)]"
+                      : "text-[var(--amber)]",
+                )}
+              >
+                {row.syllables}
+              </div>
+            </div>
+          ))}
+          {placements.length > 16 && (
+            <p className="text-xs text-[var(--ink-muted)]">
+              Showing first 16 of {placements.length} bars.
+            </p>
+          )}
+        </div>
+      </div>
+
+      {/* Issue list */}
+      {critique.flat.length > 0 && (
+        <div className="panel space-y-2 p-4">
+          <div className="panel-title text-base">All coaching flags</div>
+          {critique.flat.slice(0, 40).map((c) => (
+            <button
+              key={critiqueKey(c)}
+              type="button"
+              className="block w-full rounded-md bg-[var(--bg-elevated)] px-3 py-2 text-left text-sm hover:bg-[var(--bg-hover)]"
+              onClick={() => setHover(c)}
+              onMouseEnter={() => setHover(c)}
+            >
+              <span className="font-mono text-[10px] text-[var(--ink-muted)]">
+                BAR {c.barIndex + 1}
+              </span>{" "}
+              <span className="font-semibold text-[#ff9a9a]">{c.title}</span>
+              <span className="text-[var(--ink-muted)]"> — {c.tip}</span>
+            </button>
+          ))}
         </div>
       )}
 
-      <div className="panel p-4">
-        <div className="panel-title text-base">Beat grid preview</div>
-        <div className="mt-3 space-y-2">
-          {cleanLines.slice(0, 8).map((line, i) => {
-            const { beats, totalSyllables } = distributeToBeats(line);
-            return (
-              <div
-                key={i}
-                className="grid grid-cols-[2rem_1fr_1fr_1fr_1fr_3rem] gap-1 text-xs"
-              >
-                <div className="font-mono text-[var(--ink-muted)]">{i + 1}</div>
-                {beats.map((b, bi) => (
-                  <div
-                    key={bi}
-                    className="rounded bg-[var(--bg-elevated)] px-1.5 py-1"
-                  >
-                    <div className="text-[9px] text-[var(--ink-muted)]">
-                      Beat {bi + 1} · {b.label}
-                    </div>
-                    <div className="truncate text-[var(--ink)]">
-                      {b.words.join(" ") || "—"}
-                    </div>
-                  </div>
-                ))}
-                <div className="flex items-center justify-end font-mono text-[var(--amber)]">
-                  {totalSyllables}
-                </div>
-              </div>
-            );
-          })}
-        </div>
-      </div>
-
       <PlannedNote>
-        Cloud STT word-level timestamps and phoneme alignment ship in a later phase.
-        Until then, placement is estimated from syllable distribution against your BPM grid.
+        Packing and red flags are rule-based (density, fillers, rhyme lock,
+        clichés, punchline strength) for the selected style/era — not random AI
+        scores. Upload a beat to compare lyric bars vs instrumental capacity.
       </PlannedNote>
+    </div>
+  );
+}
+
+function Meter({
+  label,
+  value,
+  sub,
+  tone,
+}: {
+  label: string;
+  value: string;
+  sub: string;
+  tone: "amber" | "cyan" | "green" | "red";
+}) {
+  const color =
+    tone === "amber"
+      ? "var(--amber)"
+      : tone === "cyan"
+        ? "var(--cyan)"
+        : tone === "green"
+          ? "var(--green)"
+          : "var(--red)";
+  return (
+    <div className="panel p-4">
+      <div className="text-[10px] font-semibold uppercase tracking-wider text-[var(--ink-muted)]">
+        {label}
+      </div>
+      <div className="mt-1 text-2xl font-semibold" style={{ color }}>
+        {value}
+      </div>
+      <div className="mt-1 truncate text-xs text-[var(--ink-muted)]">{sub}</div>
     </div>
   );
 }

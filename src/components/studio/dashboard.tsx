@@ -2,13 +2,7 @@
 
 import { useActiveProject, useStudio } from "@/lib/project-store";
 import { Button } from "@/components/ui/button";
-import {
-  Disc3,
-  Mic2,
-  Sparkles,
-  FlaskConical,
-  ArrowRight,
-} from "lucide-react";
+import { Disc3, Mic2, Sparkles, ArrowRight } from "lucide-react";
 
 const STEPS = [
   {
@@ -27,13 +21,6 @@ const STEPS = [
   },
   {
     n: "03",
-    title: "Legendary Flow Lab",
-    body: "Two feels per legend — hear how your bars sit on kick–clap.",
-    section: "legendary" as const,
-    icon: FlaskConical,
-  },
-  {
-    n: "04",
     title: "Record takes",
     body: "Mic input, count-in, beat under vocals, take list for later comps.",
     section: "record" as const,
@@ -67,9 +54,8 @@ export function DashboardView() {
             Your personal rap coach &amp; performance lab
           </h1>
           <p className="mt-3 max-w-xl text-sm leading-relaxed text-[var(--ink-muted)]">
-            Upload an instrumental, write bars, hear legendary cadences, map
-            breaths, record takes — grounded in real audio and lyric analysis,
-            not fake AI scores.
+            Upload an instrumental, write bars, map breaths, record takes —
+            grounded in real audio and lyric analysis, not fake AI scores.
           </p>
           <div className="mt-5 flex flex-col gap-2 sm:mt-6 sm:flex-row sm:flex-wrap">
             <Button
@@ -111,10 +97,7 @@ export function DashboardView() {
                 : "No instrumental loaded"
             }
           />
-          <Stat
-            label="Saved projects"
-            value={String(projects.length)}
-          />
+          <Stat label="Saved projects" value={String(projects.length)} />
         </div>
       </section>
 

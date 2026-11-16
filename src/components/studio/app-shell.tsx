@@ -7,7 +7,6 @@ import { ProjectsView } from "@/components/studio/projects";
 import { BeatAnalyzerView } from "@/components/studio/beat-analyzer";
 import { LyricStudioView } from "@/components/studio/lyric-studio";
 import { RecordingStudioView } from "@/components/studio/recording-studio";
-import { LegendaryLabView } from "@/components/studio/legendary-lab";
 import { PerformanceHistoryView } from "@/components/studio/history";
 import { SettingsView } from "@/components/studio/settings";
 import {
@@ -22,7 +21,8 @@ import { cn } from "@/lib/utils";
 const REMAP: Record<string, StudioSection> = {
   breath: "lyrics",
   flow: "lyrics",
-  practice: "legendary",
+  practice: "lyrics",
+  legendary: "lyrics",
 };
 
 export function StudioAppShell() {
@@ -92,7 +92,6 @@ export function StudioAppShell() {
             {section === "beat" && <BeatAnalyzerView />}
             {section === "lyrics" && <LyricStudioView />}
             {section === "record" && <RecordingStudioView />}
-            {section === "legendary" && <LegendaryLabView />}
             {section === "history" && <PerformanceHistoryView />}
             {section === "settings" && <SettingsView />}
           </div>
@@ -112,7 +111,6 @@ function sectionLabel(s: string) {
     beat: "Beat Analyzer",
     lyrics: "Lyric Studio",
     record: "Recording Studio",
-    legendary: "Legendary Flow Lab",
     history: "Performance History",
     settings: "Settings",
   };

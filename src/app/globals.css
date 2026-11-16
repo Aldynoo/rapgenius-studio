@@ -170,17 +170,3 @@
   background: var(--amber-soft) !important;
   box-shadow: inset 0 0 0 1px rgba(240, 162, 2, 0.45);
 }
-
-.planned-badge {
-  display: inline-flex;
-  align-items: center;
-  border-radius: 999px;
-  border: 1px solid var(--line);
-  background: var(--bg-elevated);
-  padding: 0.15rem 0.55rem;
-  font-size: 10px;
-  font-weight: 600;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
-  color: var(--ink-muted);
-}

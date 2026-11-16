@@ -2,7 +2,6 @@
 
 import { useMemo, useState } from "react";
 import { Button } from "@/components/ui/button";
-import { PlannedNote } from "@/components/studio/planned";
 import { cn } from "@/lib/utils";
 import { useStudio } from "@/lib/project-store";
 import {
@@ -275,10 +274,6 @@ export function LegendaryLabView() {
         </div>
       </div>
 
-      <PlannedNote>
-        Cadences are rhythmic profiles inspired by eras — not recreations of songs or
-        voices. Use them to train impact + lyric placement on your own writing.
-      </PlannedNote>
     </div>
   );
 }

@@ -21,10 +21,6 @@ Open [http://127.0.0.1:43127](http://127.0.0.1:43127).
 | **Legendary Lab** | Two feels per legend artist on kick–clap (technique only — no copyrighted lyrics or voice clones) |
 | **Projects** | localStorage for lyrics/metadata; audio stays in-session |
 
-## Marked planned (honest)
-
-Word-level STT alignment, automatic performance scores, FX/EQ export, and adaptive history scoring are labeled **Planned / Not simulated** in the UI until those pipelines exist. LLM coaching will interpret measurements — it will not invent milliseconds.
-
 ## Stack
 
 Next.js 15 · TypeScript · Tailwind CSS 4 · Web Audio API · Zustand · syllable

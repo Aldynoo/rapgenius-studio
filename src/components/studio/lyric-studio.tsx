@@ -25,7 +25,6 @@ import {
   type BreathKind,
 } from "@/lib/coach/breath";
 import { Button } from "@/components/ui/button";
-import { PlannedNote } from "@/components/studio/planned";
 import { cn } from "@/lib/utils";
 import { Wand2 } from "lucide-react";
 
@@ -535,11 +534,6 @@ export function LyricStudioView() {
         </div>
       )}
 
-      <PlannedNote>
-        Packing, breaths, and red flags are rule-based for the selected style (2
-        feels per legend artist). Hover a red word to see what’s wrong (flow,
-        choppy, filler, rhyme, density). Upload a beat for capacity.
-      </PlannedNote>
     </div>
   );
 }

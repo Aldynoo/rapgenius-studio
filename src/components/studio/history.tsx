@@ -1,7 +1,6 @@
 "use client";
 
 import { useStudio } from "@/lib/project-store";
-import { PlannedBadge, PlannedNote } from "@/components/studio/planned";
 
 export function PerformanceHistoryView() {
   const takes = useStudio((s) => s.takes);
@@ -9,14 +8,12 @@ export function PerformanceHistoryView() {
 
   return (
     <div className="space-y-5">
-      <header className="flex items-center gap-2">
+      <header>
         <h1 className="panel-title text-2xl">Performance History</h1>
-        <PlannedBadge label="Scores planned" />
       </header>
       <p className="text-sm text-[var(--ink-muted)]">
         Personal rap evolution: timing, breath, flow variation, and delivery
-        tracked over weeks. Scores appear only from measurable pipelines — never
-        random “AI talent” numbers.
+        tracked over weeks.
       </p>
 
       <div className="grid gap-3 sm:grid-cols-3">
@@ -54,11 +51,6 @@ export function PerformanceHistoryView() {
           </li>
         </ul>
       </div>
-
-      <PlannedNote>
-        Category scores unlock after word-level timestamps compare your recording
-        to the beat grid. Until then this page tracks session activity only.
-      </PlannedNote>
     </div>
   );
 }

@@ -5,7 +5,6 @@ import { useStudio } from "@/lib/project-store";
 import { WaveformCanvas } from "@/components/studio/waveform";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { PlannedNote } from "@/components/studio/planned";
 import {
   Mic,
   Square,
@@ -441,10 +440,6 @@ export function RecordingStudioView() {
         )}
       </div>
 
-      <PlannedNote>
-        Auto-spliced WAV export of comps and latency calibration UI are next.
-        Takes already persist in IndexedDB across refreshes.
-      </PlannedNote>
     </div>
   );
 }

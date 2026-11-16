@@ -54,7 +54,6 @@ export function LyricStudioView() {
   const beatAnalysis = useStudio((s) => s.beatAnalysis);
 
   const [draft, setDraft] = useState("");
-  const [hover, setHover] = useState<WordCritique | null>(null);
   const [selectedWord, setSelectedWord] = useState<{
     line: number;
     word: string;
@@ -161,7 +160,7 @@ export function LyricStudioView() {
           <h1 className="panel-title text-2xl sm:text-3xl">Lyric Studio</h1>
           <p className="mt-1 text-sm text-[var(--ink-muted)]">
             Paste any text → pack into bars for your chosen flow/era. Red words
-            need work — hover to see why (flow, choppy, filler, rhyme).
+            need work — details are listed under All coaching flags.
           </p>
         </div>
         <Button size="sm" variant="outline" onClick={() => setLyrics(DEMO)}>
@@ -391,10 +390,6 @@ export function LyricStudioView() {
                                 ? { color: color.fg, background: color.bg }
                                 : undefined
                             }
-                            onMouseEnter={() => bad && setHover(bad)}
-                            onMouseLeave={() => setHover(null)}
-                            onFocus={() => bad && setHover(bad)}
-                            onBlur={() => setHover(null)}
                             onClick={() => {
                               const place = placements[i];
                               let beat = 1;
@@ -402,11 +397,7 @@ export function LyricStudioView() {
                                 if (b.words.includes(w)) beat = b.beat;
                               });
                               setSelectedWord({ line: i + 1, word: w, beat });
-                              if (bad) setHover(bad);
                             }}
-                            title={
-                              bad ? `${bad.title}: ${bad.tip}` : undefined
-                            }
                           >
                             {w}
                           </button>
@@ -439,18 +430,6 @@ export function LyricStudioView() {
               );
             })}
           </div>
-
-          {hover && (
-            <div className="mt-3 rounded-lg border border-[var(--red)]/35 bg-[var(--bg-deep)] p-3 text-sm">
-              <div className="text-[10px] font-bold uppercase tracking-wider text-[#ff9a9a]">
-                {hover.title}
-              </div>
-              <p className="mt-1 text-[var(--ink)]">{hover.tip}</p>
-              <p className="mt-2 text-[10px] text-[var(--ink-muted)]">
-                Bar {hover.barIndex + 1} · “{hover.word}” · {hover.kind}
-              </p>
-            </div>
-          )}
         </div>
       </div>
 
@@ -461,7 +440,7 @@ export function LyricStudioView() {
         </div>
         <p className="mt-1 text-xs text-[var(--ink-muted)]">
           Words bucketed to kicks (1,3) / claps (2,4) for this style. Click a
-          flagged word above to focus.
+          word above to focus its beat.
         </p>
         <div className="mt-3 space-y-2">
           {placements.slice(0, 16).map((row) => (
@@ -517,19 +496,16 @@ export function LyricStudioView() {
         <div className="panel space-y-2 p-4">
           <div className="panel-title text-base">All coaching flags</div>
           {critique.flat.slice(0, 40).map((c) => (
-            <button
+            <div
               key={critiqueKey(c)}
-              type="button"
-              className="block w-full rounded-md bg-[var(--bg-elevated)] px-3 py-2 text-left text-sm hover:bg-[var(--bg-hover)]"
-              onClick={() => setHover(c)}
-              onMouseEnter={() => setHover(c)}
+              className="rounded-md bg-[var(--bg-elevated)] px-3 py-2 text-sm"
             >
               <span className="font-mono text-[10px] text-[var(--ink-muted)]">
                 BAR {c.barIndex + 1}
               </span>{" "}
               <span className="font-semibold text-[#ff9a9a]">{c.title}</span>
               <span className="text-[var(--ink-muted)]"> — {c.tip}</span>
-            </button>
+            </div>
           ))}
         </div>
       )}

@@ -82,7 +82,7 @@ export function LegendaryLabView() {
     updateActive({
       lyrics: lab.eras.map((e) => e.example).join("\n"),
     });
-    setSection("flow");
+    setSection("lyrics");
   };
 
   const beatSec = 60 / bpm;

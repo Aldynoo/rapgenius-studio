@@ -6,7 +6,7 @@ import {
   Disc3,
   Mic2,
   Sparkles,
-  Activity,
+  FlaskConical,
   ArrowRight,
 } from "lucide-react";
 
@@ -27,10 +27,10 @@ const STEPS = [
   },
   {
     n: "03",
-    title: "Show Me How To Flow",
-    body: "Audition Original / Aggressive / Laid-back / Double-time placements.",
-    section: "flow" as const,
-    icon: Activity,
+    title: "Legendary Flow Lab",
+    body: "Two feels per legend — hear how your bars sit on kick–clap.",
+    section: "legendary" as const,
+    icon: FlaskConical,
   },
   {
     n: "04",
@@ -67,8 +67,8 @@ export function DashboardView() {
             Your personal rap coach &amp; performance lab
           </h1>
           <p className="mt-3 max-w-xl text-sm leading-relaxed text-[var(--ink-muted)]">
-            Upload an instrumental, write bars, hear better flow arrangements,
-            map breaths, record takes — grounded in real audio and lyric analysis,
+            Upload an instrumental, write bars, hear legendary cadences, map
+            breaths, record takes — grounded in real audio and lyric analysis,
             not fake AI scores.
           </p>
           <div className="mt-5 flex flex-col gap-2 sm:mt-6 sm:flex-row sm:flex-wrap">
@@ -87,10 +87,10 @@ export function DashboardView() {
             </Button>
             <Button
               variant="outline"
-              onClick={() => setSection("flow")}
+              onClick={() => setSection("lyrics")}
               className="w-full border-[var(--line)] sm:w-auto"
             >
-              Open Flow Coach
+              Open Lyric Studio
             </Button>
           </div>
         </div>

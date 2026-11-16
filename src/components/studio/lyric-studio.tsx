@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
 import { useActiveProject, useStudio } from "@/lib/project-store";
 import { countSyllables, tokenizeLine } from "@/lib/syllables";
 import { buildRhymeAnalysis } from "@/lib/rhyme";
@@ -56,7 +56,6 @@ export function LyricStudioView() {
 
   const [draft, setDraft] = useState("");
   const [hover, setHover] = useState<WordCritique | null>(null);
-  const [appliedNote, setAppliedNote] = useState<string | null>(null);
   const [selectedWord, setSelectedWord] = useState<{
     line: number;
     word: string;
@@ -129,82 +128,9 @@ export function LyricStudioView() {
     }
   };
 
-  useEffect(() => {
-    if (!appliedNote) return;
-    const t = window.setTimeout(() => setAppliedNote(null), 2500);
-    return () => window.clearTimeout(t);
-  }, [appliedNote]);
-
   const setLyrics = (value: string) => {
-    // createProject already sets activeProjectId synchronously
     if (!project) createProject("Lyric draft");
     updateActive({ lyrics: value });
-  };
-
-  const applyRewriteOption = (critique: WordCritique, opt: string) => {
-    const lines = [...cleanLines];
-    const bar = lines[critique.barIndex] || "";
-    const words = tokenizeLine(bar);
-    let next = bar;
-
-    if (opt.includes("Split →") || opt.includes("Split ->")) {
-      const a =
-        opt.match(/Bar A:\s*[“"']([^”"']+)[”"']/)?.[1] ||
-        words.slice(0, Math.floor(words.length / 2)).join(" ");
-      const b =
-        opt.match(/Bar B:\s*[“"']([^”"']+)[”"']/)?.[1] ||
-        words.slice(Math.floor(words.length / 2)).join(" ");
-      lines[critique.barIndex] = a;
-      if (b) lines.splice(critique.barIndex + 1, 0, b);
-      setLyrics(lines.join("\n"));
-      setHover(null);
-      setAppliedNote(`Split bar ${critique.barIndex + 1} into two lines`);
-      return;
-    }
-
-    if (opt.startsWith("Trim fillers")) {
-      const kept =
-        opt.match(/keep:\s*[“"']([^”"']+)[”"']/)?.[1] ||
-        words
-          .filter((w) => {
-            const c = w.toLowerCase().replace(/[^a-z']/g, "");
-            return ![
-              "just",
-              "like",
-              "really",
-              "very",
-              "basically",
-              "literally",
-              "actually",
-              "kinda",
-              "sorta",
-            ].includes(c);
-          })
-          .join(" ");
-      next = kept;
-    } else if (opt.startsWith("Cut the middle")) {
-      const mid = Math.floor(words.length / 2);
-      next = [
-        ...words.slice(0, Math.max(0, mid - 1)),
-        ...words.slice(mid + 2),
-      ].join(" ");
-    } else if (
-      !opt.startsWith("(empty") &&
-      !opt.startsWith("Keep “") &&
-      !opt.startsWith('Keep "')
-    ) {
-      next = opt;
-    } else {
-      // Fallback: drop the flagged word
-      next = words.filter((_, i) => i !== critique.wordIndex).join(" ");
-    }
-
-    if (!next.trim()) next = bar;
-    lines[critique.barIndex] = next;
-    setLyrics(lines.join("\n"));
-    setDraft((d) => (d.trim() && d.includes(bar) ? d.replace(bar, next) : d));
-    setHover(null);
-    setAppliedNote(`Updated bar ${critique.barIndex + 1}`);
   };
 
   const setStyle = (id: LyricStyleId) => {
@@ -236,7 +162,7 @@ export function LyricStudioView() {
           <h1 className="panel-title text-2xl sm:text-3xl">Lyric Studio</h1>
           <p className="mt-1 text-sm text-[var(--ink-muted)]">
             Paste any text → pack into bars for your chosen flow/era. Red words
-            need work — hover for why and what to change.
+            need work — hover to see why (flow, choppy, filler, rhyme).
           </p>
         </div>
         <Button size="sm" variant="outline" onClick={() => setLyrics(DEMO)}>
@@ -361,15 +287,8 @@ export function LyricStudioView() {
             placeholder="Packed bars appear here — edit freely…"
             className="studio-scroll min-h-[280px] flex-1 resize-y rounded-lg border border-[var(--line)] bg-[var(--bg-deep)] p-3 font-mono text-sm leading-relaxed text-[var(--ink)] outline-none focus:border-[var(--amber)]/50"
           />
-          <div className="mt-2 flex flex-wrap items-center justify-between gap-2 text-xs text-[var(--ink-muted)]">
-            <span>
-              {critique.flat.length} coaching flags · rhyme: {rhyme.dominantName}
-            </span>
-            {appliedNote && (
-              <span className="font-semibold text-[var(--amber)]">
-                {appliedNote}
-              </span>
-            )}
+          <div className="mt-2 text-xs text-[var(--ink-muted)]">
+            {critique.flat.length} coaching flags · rhyme: {rhyme.dominantName}
           </div>
         </div>
 
@@ -528,28 +447,8 @@ export function LyricStudioView() {
                 {hover.title}
               </div>
               <p className="mt-1 text-[var(--ink)]">{hover.tip}</p>
-              <div className="mt-2 text-[10px] font-semibold uppercase tracking-wider text-[var(--cyan)]">
-                Better suited (keeps your narrative)
-              </div>
-              <ul className="mt-1 space-y-1.5">
-                {(hover.options || []).map((opt, oi) => (
-                  <li key={oi}>
-                    <button
-                      type="button"
-                      className="w-full rounded-md bg-[var(--bg-elevated)] px-2.5 py-1.5 text-left text-xs text-[var(--ink)] hover:bg-[var(--amber-soft)] hover:text-[var(--amber)]"
-                      onClick={() => applyRewriteOption(hover, opt)}
-                    >
-                      <span className="font-mono text-[var(--amber)]">
-                        {oi + 1}.
-                      </span>{" "}
-                      {opt}
-                    </button>
-                  </li>
-                ))}
-              </ul>
               <p className="mt-2 text-[10px] text-[var(--ink-muted)]">
-                Bar {hover.barIndex + 1} · “{hover.word}” · {hover.kind} · click
-                an option to apply when it’s a full-line rewrite
+                Bar {hover.barIndex + 1} · “{hover.word}” · {hover.kind}
               </p>
             </div>
           )}
@@ -638,8 +537,8 @@ export function LyricStudioView() {
 
       <PlannedNote>
         Packing, breaths, and red flags are rule-based for the selected style (2
-        feels per legend artist). Hover a red word for what’s wrong plus 2–3
-        rewrite options you can click to apply. Upload a beat for capacity.
+        feels per legend artist). Hover a red word to see what’s wrong (flow,
+        choppy, filler, rhyme, density). Upload a beat for capacity.
       </PlannedNote>
     </div>
   );

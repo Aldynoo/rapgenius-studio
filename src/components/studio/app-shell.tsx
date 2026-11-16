@@ -6,25 +6,33 @@ import { DashboardView } from "@/components/studio/dashboard";
 import { ProjectsView } from "@/components/studio/projects";
 import { BeatAnalyzerView } from "@/components/studio/beat-analyzer";
 import { LyricStudioView } from "@/components/studio/lyric-studio";
-import { FlowCoachView } from "@/components/studio/flow-coach";
 import { RecordingStudioView } from "@/components/studio/recording-studio";
 import { LegendaryLabView } from "@/components/studio/legendary-lab";
-import { PracticeCenterView } from "@/components/studio/practice-center";
 import { PerformanceHistoryView } from "@/components/studio/history";
 import { SettingsView } from "@/components/studio/settings";
-import { useActiveProject, useStudio } from "@/lib/project-store";
+import {
+  useActiveProject,
+  useStudio,
+  type StudioSection,
+} from "@/lib/project-store";
 import { Menu, X } from "lucide-react";
 import { useEffect, useState } from "react";
 import { cn } from "@/lib/utils";
 
+const REMAP: Record<string, StudioSection> = {
+  breath: "lyrics",
+  flow: "lyrics",
+  practice: "legendary",
+};
+
 export function StudioAppShell() {
   const sectionRaw = useStudio((s) => s.section);
   const setSection = useStudio((s) => s.setSection);
-  const section =
-    (sectionRaw as string) === "breath" ? "lyrics" : sectionRaw;
+  const remapped = REMAP[sectionRaw as string];
+  const section: StudioSection = remapped ?? sectionRaw;
   useEffect(() => {
-    if ((sectionRaw as string) === "breath") setSection("lyrics");
-  }, [sectionRaw, setSection]);
+    if (remapped) setSection(remapped);
+  }, [remapped, setSection]);
   const project = useActiveProject();
   const [drawer, setDrawer] = useState(false);
   const [more, setMore] = useState(false);
@@ -83,10 +91,8 @@ export function StudioAppShell() {
             {section === "projects" && <ProjectsView />}
             {section === "beat" && <BeatAnalyzerView />}
             {section === "lyrics" && <LyricStudioView />}
-            {section === "flow" && <FlowCoachView />}
             {section === "record" && <RecordingStudioView />}
             {section === "legendary" && <LegendaryLabView />}
-            {section === "practice" && <PracticeCenterView />}
             {section === "history" && <PerformanceHistoryView />}
             {section === "settings" && <SettingsView />}
           </div>
@@ -105,10 +111,8 @@ function sectionLabel(s: string) {
     projects: "My Projects",
     beat: "Beat Analyzer",
     lyrics: "Lyric Studio",
-    flow: "Flow Coach",
     record: "Recording Studio",
     legendary: "Legendary Flow Lab",
-    practice: "Practice Center",
     history: "Performance History",
     settings: "Settings",
   };

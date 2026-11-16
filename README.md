@@ -1,6 +1,6 @@
 # RapGenius AI Studio
 
-Commercial-grade AI rap coach & performance lab: upload an instrumental, write lyrics, audition better flows (**Show Me How To Flow**), map breaths, and record takes — with analysis grounded in Web Audio + lyric engines, not invented scores.
+Commercial-grade AI rap coach & performance lab: upload an instrumental, write lyrics, audition legendary cadences, map breaths, and record takes — with analysis grounded in Web Audio + lyric engines, not invented scores.
 
 ## Run locally
 
@@ -16,11 +16,9 @@ Open [http://127.0.0.1:43127](http://127.0.0.1:43127).
 | Area | Behavior |
 |------|----------|
 | **Beat Analyzer** | MP3/WAV decode, onset-envelope BPM (autocorrelation), waveform + beat grid, manual BPM, half-time feel |
-| **Lyric Studio** | Bars, syllables (uncensored slang dictionary), rhyme colors, beat-bucket preview, emphasis tips |
-| **Flow Coach** | Six placements per bar + A/B compare + synthetic click/tone audition guides |
-| **Breath Coach** | Full / quick / optional / high-demand markers from density vs BPM |
+| **Lyric Studio** | Style packing, breath chips, red coaching flags (what’s wrong), rhyme colors, beat-bucket preview |
 | **Recording** | Mic meter, 4-beat count-in, beat under vocals, take list, manual best-bar picker |
-| **Legendary Lab / Practice** | Technical drills (no copyrighted lyrics or voice clones) |
+| **Legendary Lab** | Two feels per legend artist on kick–clap (technique only — no copyrighted lyrics or voice clones) |
 | **Projects** | localStorage for lyrics/metadata; audio stays in-session |
 
 ## Marked planned (honest)

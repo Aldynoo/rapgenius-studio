@@ -1,10 +1,14 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { useStudio } from "@/lib/project-store";
+import { getTakeBlob, useStudio } from "@/lib/project-store";
 import { WaveformCanvas } from "@/components/studio/waveform";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import {
+  type ExportFormat,
+  saveAudioAs,
+} from "@/lib/audio/export-audio";
 import {
   Mic,
   Square,
@@ -13,7 +17,8 @@ import {
   Circle,
   Trash2,
   Pencil,
-  Download,
+  FolderOpen,
+  Loader2,
 } from "lucide-react";
 
 export function RecordingStudioView() {
@@ -40,6 +45,9 @@ export function RecordingStudioView() {
   const [editingId, setEditingId] = useState<string | null>(null);
   const [editName, setEditName] = useState("");
   const [nextName, setNextName] = useState("");
+  const [exportFormat, setExportFormat] = useState<ExportFormat>("wav");
+  const [savingId, setSavingId] = useState<string | null>(null);
+  const [saveNote, setSaveNote] = useState<string | null>(null);
 
   const mediaRef = useRef<MediaRecorder | null>(null);
   const chunksRef = useRef<Blob[]>([]);
@@ -161,13 +169,51 @@ export function RecordingStudioView() {
     mediaRef.current?.stop();
   };
 
+  const saveTakeAs = async (takeId: string, takeName: string) => {
+    setSavingId(takeId);
+    setSaveNote(null);
+    try {
+      let blob = await getTakeBlob(takeId);
+      if (!blob) {
+        const take = takes.find((t) => t.id === takeId);
+        if (take?.objectUrl) {
+          blob = await (await fetch(take.objectUrl)).blob();
+        }
+      }
+      if (!blob) throw new Error("Take audio missing");
+      const result = await saveAudioAs({
+        blob,
+        fileName: takeName,
+        format: exportFormat,
+      });
+      setSaveNote(
+        result === "saved"
+          ? `Saved “${takeName}” as ${exportFormat.toUpperCase()}`
+          : `Downloaded “${takeName}.${exportFormat}”`,
+      );
+    } catch (err) {
+      if (err instanceof DOMException && err.name === "AbortError") {
+        setSaveNote(null);
+      } else {
+        setSaveNote(
+          err instanceof Error ? err.message : "Could not save take",
+        );
+      }
+    } finally {
+      setSavingId(null);
+    }
+  };
+
   return (
     <div className="space-y-5">
       <header>
         <h1 className="panel-title text-2xl">Recording Studio</h1>
         <p className="mt-1 text-sm text-[var(--ink-muted)]">
-          Takes save in this browser as <strong className="text-[var(--ink)]">Rap 1</strong>,{" "}
-          <strong className="text-[var(--ink)]">Rap 2</strong>, … — rename, delete, replay anytime.
+          Takes keep in this browser as{" "}
+          <strong className="text-[var(--ink)]">Rap 1</strong>,{" "}
+          <strong className="text-[var(--ink)]">Rap 2</strong>… Use{" "}
+          <strong className="text-[var(--ink)]">Save as</strong> to pick a
+          folder and WAV or MP3.
         </p>
       </header>
 
@@ -256,12 +302,34 @@ export function RecordingStudioView() {
       </div>
 
       <div className="panel p-4">
-        <div className="flex items-center justify-between gap-2">
+        <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="panel-title text-base">Saved takes</div>
-          <span className="text-xs text-[var(--ink-muted)]">
-            {takesHydrated ? `${takes.length} saved` : "Loading…"}
-          </span>
+          <div className="flex flex-wrap items-center gap-2">
+            <label className="flex items-center gap-2 text-xs text-[var(--ink-muted)]">
+              <span className="font-semibold uppercase tracking-wider">
+                Format
+              </span>
+              <select
+                value={exportFormat}
+                onChange={(e) =>
+                  setExportFormat(e.target.value as ExportFormat)
+                }
+                className="h-8 rounded-md border border-[var(--line)] bg-[var(--bg-deep)] px-2 text-sm text-[var(--ink)] outline-none focus:border-[var(--amber)]/50"
+              >
+                <option value="wav">WAV</option>
+                <option value="mp3">MP3</option>
+              </select>
+            </label>
+            <span className="text-xs text-[var(--ink-muted)]">
+              {takesHydrated ? `${takes.length} saved` : "Loading…"}
+            </span>
+          </div>
         </div>
+        {saveNote && (
+          <p className="mt-2 text-xs font-medium text-[var(--amber)]">
+            {saveNote}
+          </p>
+        )}
         {takes.length === 0 && takesHydrated && (
           <p className="mt-2 text-sm text-[var(--ink-muted)]">
             No takes yet. Record your first pass — it will keep the name you set.
@@ -354,16 +422,20 @@ export function RecordingStudioView() {
                   >
                     <Pencil className="h-3.5 w-3.5" />
                   </Button>
-                  {t.objectUrl && (
-                    <a
-                      href={t.objectUrl}
-                      download={`${t.name.replace(/\s+/g, "-").toLowerCase()}.webm`}
-                      className="inline-flex h-8 w-8 items-center justify-center rounded-md text-[var(--ink-muted)] hover:bg-[var(--bg-hover)] hover:text-[var(--ink)]"
-                      title="Download"
-                    >
-                      <Download className="h-3.5 w-3.5" />
-                    </a>
-                  )}
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    title={`Save as ${exportFormat.toUpperCase()}…`}
+                    disabled={savingId === t.id}
+                    onClick={() => void saveTakeAs(t.id, t.name)}
+                  >
+                    {savingId === t.id ? (
+                      <Loader2 className="mr-1 h-3.5 w-3.5 animate-spin" />
+                    ) : (
+                      <FolderOpen className="mr-1 h-3.5 w-3.5" />
+                    )}
+                    Save as
+                  </Button>
                   <Button
                     size="sm"
                     variant="ghost"

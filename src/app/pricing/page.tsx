@@ -19,7 +19,7 @@ export default function PricingPage() {
       <header className="border-b border-[var(--line)] bg-[var(--bg-panel)]">
         <div className="mx-auto flex max-w-5xl items-center justify-between px-4 py-3">
           <Link href="/" className="panel-title text-sm text-[var(--amber)]">
-            RapGenius AI Studio
+            RapGenius Studio
           </Link>
           <Link href="/app" className="text-sm text-[var(--ink-muted)]">
             Open studio

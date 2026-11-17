@@ -1,9 +1,9 @@
 "use client";
 
 import { useStudio } from "@/lib/project-store";
-import { Gauge } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { NAV_ITEMS } from "@/components/studio/nav-items";
+import { BrandMark, BrandWordmark } from "@/components/studio/brand-mark";
 
 export function StudioSidebar({
   onNavigate,
@@ -15,20 +15,23 @@ export function StudioSidebar({
 
   return (
     <aside className="flex h-full w-[min(100vw,16.5rem)] shrink-0 flex-col border-r border-[var(--line)] bg-[var(--sidebar)] md:w-[220px]">
-      <div className="border-b border-[var(--line)] px-4 py-4">
-        <div className="flex items-center gap-2">
-          <div className="flex h-8 w-8 items-center justify-center rounded-md bg-[var(--amber)] text-[var(--primary-foreground)]">
-            <Gauge className="h-4 w-4" />
-          </div>
-          <div>
-            <div className="panel-title text-sm leading-none tracking-tight">
-              RapGenius
-            </div>
-            <div className="mt-0.5 text-[10px] font-medium uppercase tracking-[0.14em] text-[var(--ink-muted)]">
-              AI Studio
-            </div>
-          </div>
-        </div>
+      <div className="border-b border-[var(--line)] px-3 py-3">
+        <button
+          type="button"
+          onClick={() => {
+            setSection("dashboard");
+            onNavigate?.();
+          }}
+          className={cn(
+            "flex w-full items-center gap-2 rounded-lg px-1 py-1 text-left transition-colors hover:bg-[var(--bg-hover)]",
+            section === "dashboard" && "bg-[var(--amber-soft)]",
+          )}
+          aria-label="RapGenius Studio home"
+          title="Home"
+        >
+          <BrandMark />
+          <BrandWordmark />
+        </button>
       </div>
       <nav className="studio-scroll flex-1 space-y-0.5 overflow-y-auto p-2">
         {NAV_ITEMS.map((item) => {

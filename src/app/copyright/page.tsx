@@ -6,7 +6,7 @@ export default function CopyrightPage() {
       <h2 className="panel-title text-lg text-[var(--ink)]">User uploads</h2>
       <p>
         Users may only upload audio they own or are licensed to use for their
-        intended purpose. RapGenius AI Studio does not review every upload and
+        intended purpose. RapGenius Studio does not review every upload and
         does not clear samples or beats for commercial release.
       </p>
       <h2 className="panel-title text-lg text-[var(--ink)]">Ownership</h2>

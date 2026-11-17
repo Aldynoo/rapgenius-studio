@@ -4,7 +4,7 @@ export default function TermsPage() {
   return (
     <LegalShell title="Terms of Service">
       <p>
-        By using RapGenius AI Studio you agree to these terms. If you do not
+        By using RapGenius Studio you agree to these terms. If you do not
         agree, do not use the software.
       </p>
       <h2 className="panel-title text-lg text-[var(--ink)]">The service</h2>

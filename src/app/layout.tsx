@@ -21,13 +21,13 @@ const mono = JetBrains_Mono({
 });
 
 export const metadata: Metadata = {
-  title: "RapGenius AI Studio — AI Rap Coach & Performance Lab",
+  title: "RapGenius Studio — Rap Coach & Performance Lab",
   description:
-    "Upload beats, write bars, audition flow arrangements, map breaths, and record takes. Commercial-grade rap coaching grounded in real audio analysis.",
+    "Upload beats, write bars, map breaths, and record takes. Local-first rap coaching grounded in real audio analysis.",
   appleWebApp: {
     capable: true,
     statusBarStyle: "black-translucent",
-    title: "RapGenius",
+    title: "RapGenius Studio",
   },
 };
 

@@ -78,9 +78,13 @@ export function StudioAppShell() {
                 <span>{sectionLabel(section)}</span>
               </>
             ) : (
-              <span className="panel-title text-sm text-[var(--ink)]">
-                RapGenius
-              </span>
+              <button
+                type="button"
+                className="panel-title text-left text-sm text-[var(--ink)]"
+                onClick={() => setSection("dashboard")}
+              >
+                RapGenius Studio
+              </button>
             )}
           </div>
         </header>

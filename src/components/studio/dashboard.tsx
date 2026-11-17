@@ -48,7 +48,7 @@ export function DashboardView() {
         />
         <div className="relative max-w-2xl">
           <p className="text-[10px] font-semibold uppercase tracking-[0.2em] text-[var(--amber)] sm:text-[11px]">
-            RapGenius AI Studio
+            RapGenius Studio
           </p>
           <h1 className="panel-title mt-2 text-[1.65rem] leading-tight sm:text-3xl md:text-4xl">
             Your personal rap coach &amp; performance lab

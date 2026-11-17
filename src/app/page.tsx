@@ -5,7 +5,7 @@ export default function LandingPage() {
     <div className="min-h-[100dvh] bg-[var(--bg-deep)] text-[var(--ink)]">
       <header className="border-b border-[var(--line)] bg-[var(--bg-panel)]/90 backdrop-blur">
         <div className="mx-auto flex max-w-5xl items-center justify-between gap-3 px-4 py-3">
-          <div className="panel-title text-[var(--amber)]">RapGenius AI Studio</div>
+          <div className="panel-title text-[var(--amber)]">RapGenius Studio</div>
           <nav className="flex flex-wrap items-center gap-3 text-sm text-[var(--ink-muted)]">
             <Link href="/pricing">Pricing</Link>
             <Link href="/privacy">Privacy</Link>

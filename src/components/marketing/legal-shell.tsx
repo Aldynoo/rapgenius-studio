@@ -12,7 +12,7 @@ export function LegalShell({
       <header className="border-b border-[var(--line)] bg-[var(--bg-panel)]">
         <div className="mx-auto flex max-w-3xl items-center justify-between gap-3 px-4 py-3">
           <Link href="/" className="panel-title text-sm text-[var(--amber)]">
-            RapGenius AI Studio
+            RapGenius Studio
           </Link>
           <nav className="flex flex-wrap gap-3 text-xs text-[var(--ink-muted)]">
             <Link href="/pricing">Pricing</Link>

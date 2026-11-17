@@ -4,7 +4,7 @@ export default function PrivacyPage() {
   return (
     <LegalShell title="Privacy Policy">
       <p>
-        RapGenius AI Studio is built <strong>local-first</strong>. Lyrics, beats,
+        RapGenius Studio is built <strong>local-first</strong>. Lyrics, beats,
         and vocal takes are processed and stored in your browser (memory,
         localStorage, and IndexedDB) unless you explicitly export files to your
         device.

@@ -2,7 +2,6 @@ import type { StudioSection } from "@/lib/project-store";
 import {
   Disc3,
   History,
-  LayoutDashboard,
   Mic2,
   Settings,
   Sparkles,
@@ -17,8 +16,8 @@ export type NavItem = {
   icon: LucideIcon;
 };
 
+/** Sidebar / More sheet — Dashboard is opened via the brand mark, not listed here. */
 export const NAV_ITEMS: NavItem[] = [
-  { id: "dashboard", label: "Dashboard", short: "Home", icon: LayoutDashboard },
   { id: "projects", label: "My Projects", short: "Projects", icon: FolderOpen },
   { id: "beat", label: "Beat Analyzer", short: "Beat", icon: Disc3 },
   { id: "lyrics", label: "Lyric Studio", short: "Lyrics", icon: Sparkles },
@@ -27,9 +26,9 @@ export const NAV_ITEMS: NavItem[] = [
   { id: "settings", label: "Settings", short: "Settings", icon: Settings },
 ];
 
-/** Primary phone bottom bar — most used workflow steps */
+/** Primary phone bottom bar — most used workflow steps (no Dashboard). */
 export const MOBILE_PRIMARY: StudioSection[] = [
-  "dashboard",
+  "projects",
   "beat",
   "lyrics",
   "record",

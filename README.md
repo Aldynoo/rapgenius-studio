@@ -1,4 +1,4 @@
-# RapGenius AI Studio
+# RapGenius Studio
 
 Local-first rap writing, coaching, and recording studio. Free covers the full creative loop; Pro unlocks professional recording and analysis tools — still on your device, with no cloud required.
 

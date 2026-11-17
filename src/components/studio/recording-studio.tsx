@@ -9,6 +9,14 @@ import {
   type ExportFormat,
   saveAudioAs,
 } from "@/lib/audio/export-audio";
+import { ProRecordingPanel } from "@/components/studio/pro-recording-panel";
+import {
+  assembleRecoveryBlob,
+  clearRecovery,
+  listRecoveries,
+  saveRecoveryChunk,
+  type RecoverySessionSummary,
+} from "@/lib/audio/recording-recovery";
 import {
   Mic,
   Square,
@@ -20,6 +28,8 @@ import {
   FolderOpen,
   Loader2,
 } from "lucide-react";
+import { useCanUse } from "@/lib/billing/entitlements";
+import { UpgradeModal } from "@/components/studio/upgrade-modal";
 
 export function RecordingStudioView() {
   const analysis = useStudio((s) => s.beatAnalysis);
@@ -48,6 +58,12 @@ export function RecordingStudioView() {
   const [exportFormat, setExportFormat] = useState<ExportFormat>("wav");
   const [savingId, setSavingId] = useState<string | null>(null);
   const [saveNote, setSaveNote] = useState<string | null>(null);
+  const [recoveryNote, setRecoveryNote] = useState<string | null>(null);
+  const [recoveries, setRecoveries] = useState<RecoverySessionSummary[]>([]);
+  const [recoveryBusy, setRecoveryBusy] = useState(false);
+  const [showRecoveryUpgrade, setShowRecoveryUpgrade] = useState(false);
+  const canRecover = useCanUse("recordingRecovery");
+  const recoverySessionRef = useRef<string | null>(null);
 
   const mediaRef = useRef<MediaRecorder | null>(null);
   const chunksRef = useRef<Blob[]>([]);
@@ -61,6 +77,68 @@ export function RecordingStudioView() {
   useEffect(() => {
     if (!takesHydrated) void hydrateTakes();
   }, [takesHydrated, hydrateTakes]);
+
+  const refreshRecoveries = () => {
+    void listRecoveries()
+      .then((rows) => {
+        setRecoveries(rows);
+        if (!rows.length) setRecoveryNote(null);
+        else if (!canRecover) {
+          setRecoveryNote(
+            `${rows.length} interrupted recording(s) found — unlock Pro to restore.`,
+          );
+        } else {
+          setRecoveryNote(
+            `${rows.length} interrupted recording(s) ready to restore.`,
+          );
+        }
+      })
+      .catch(() => undefined);
+  };
+
+  useEffect(() => {
+    refreshRecoveries();
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- mount + plan change
+  }, [canRecover]);
+
+  const restoreRecovery = async (sessionId: string) => {
+    if (!canRecover) {
+      setShowRecoveryUpgrade(true);
+      return;
+    }
+    setRecoveryBusy(true);
+    setRecoveryNote(null);
+    try {
+      const blob = await assembleRecoveryBlob(sessionId);
+      if (!blob || blob.size < 64) {
+        throw new Error("Recovery data was empty or too short");
+      }
+      const name =
+        recoveries.find((r) => r.sessionId === sessionId)?.meta?.takeName ||
+        `Recovered ${new Date().toLocaleTimeString()}`;
+      await addTakeFromBlob(blob, String(name));
+      await clearRecovery(sessionId);
+      setRecoveryNote(`Restored “${name}” into takes.`);
+      refreshRecoveries();
+    } catch (e) {
+      setRecoveryNote(
+        e instanceof Error ? e.message : "Could not restore recording",
+      );
+    } finally {
+      setRecoveryBusy(false);
+    }
+  };
+
+  const discardRecovery = async (sessionId: string) => {
+    setRecoveryBusy(true);
+    try {
+      await clearRecovery(sessionId);
+      refreshRecoveries();
+      setRecoveryNote("Discarded interrupted session.");
+    } finally {
+      setRecoveryBusy(false);
+    }
+  };
 
   useEffect(() => {
     return () => {
@@ -133,10 +211,21 @@ export function RecordingStudioView() {
     setCounting(false);
 
     chunksRef.current = [];
+    const sessionId = `rec_${Date.now().toString(36)}`;
+    recoverySessionRef.current = sessionId;
     const rec = new MediaRecorder(streamRef.current);
     mediaRef.current = rec;
     rec.ondataavailable = (e) => {
-      if (e.data.size) chunksRef.current.push(e.data);
+      if (e.data.size) {
+        chunksRef.current.push(e.data);
+        if (canRecover) {
+          void saveRecoveryChunk(sessionId, e.data, {
+            createdAt: Date.now(),
+            mime: rec.mimeType || "audio/webm",
+            takeName: nextName.trim() || undefined,
+          }).catch(() => undefined);
+        }
+      }
     };
     rec.onstop = () => {
       const blob = new Blob(chunksRef.current, {
@@ -144,19 +233,22 @@ export function RecordingStudioView() {
       });
       const durationSec = (Date.now() - recStartedAt.current) / 1000;
       void addTakeFromBlob(blob, nextName.trim() || undefined).then((t) => {
-        // patch duration locally via rename noop — store duration on take by renaming same name after update
         useStudio.setState((s) => ({
           takes: s.takes.map((x) =>
             x.id === t.id ? { ...x, durationSec } : x,
           ),
         }));
       });
+      if (canRecover && recoverySessionRef.current) {
+        void clearRecovery(recoverySessionRef.current).catch(() => undefined);
+      }
+      recoverySessionRef.current = null;
       setNextName("");
       setRecording(false);
       beatAudioRef.current?.pause();
     };
     recStartedAt.current = Date.now();
-    rec.start();
+    rec.start(canRecover ? 2000 : undefined);
     setRecording(true);
     if (beatUrl && beatAudioRef.current) {
       beatAudioRef.current.currentTime = 0;
@@ -464,6 +556,66 @@ export function RecordingStudioView() {
           ))}
         </ul>
       </div>
+
+      {(recoveries.length > 0 || recoveryNote) && (
+        <div className="panel space-y-3 p-4">
+          <div className="panel-title text-base">Recording recovery</div>
+          {recoveryNote && (
+            <p className="text-xs text-[var(--amber)]">{recoveryNote}</p>
+          )}
+          {!canRecover && recoveries.length > 0 && (
+            <Button
+              size="sm"
+              className="bg-[var(--amber)] text-[var(--primary-foreground)]"
+              onClick={() => setShowRecoveryUpgrade(true)}
+            >
+              Unlock Pro to restore
+            </Button>
+          )}
+          {canRecover &&
+            recoveries.map((r) => (
+              <div
+                key={r.sessionId}
+                className="flex flex-wrap items-center justify-between gap-2 rounded-lg bg-[var(--bg-elevated)] px-3 py-2 text-sm"
+              >
+                <div>
+                  <div className="font-medium text-[var(--ink)]">
+                    {String(r.meta?.takeName || "Interrupted take")}
+                  </div>
+                  <div className="text-xs text-[var(--ink-muted)]">
+                    {(r.totalBytes / 1024).toFixed(0)} KB ·{" "}
+                    {new Date(r.updatedAt).toLocaleString()}
+                  </div>
+                </div>
+                <div className="flex gap-2">
+                  <Button
+                    size="sm"
+                    disabled={recoveryBusy}
+                    onClick={() => void restoreRecovery(r.sessionId)}
+                  >
+                    Restore
+                  </Button>
+                  <Button
+                    size="sm"
+                    variant="ghost"
+                    disabled={recoveryBusy}
+                    onClick={() => void discardRecovery(r.sessionId)}
+                  >
+                    Discard
+                  </Button>
+                </div>
+              </div>
+            ))}
+        </div>
+      )}
+
+      <UpgradeModal
+        open={showRecoveryUpgrade}
+        onClose={() => setShowRecoveryUpgrade(false)}
+        feature="recordingRecovery"
+      />
+
+      <ProRecordingPanel takes={takes} bpm={analysis?.bpm || 90} />
 
       <div className="panel p-4">
         <div className="panel-title text-base">Best bar selector (comp)</div>

@@ -1,6 +1,6 @@
 # RapGenius AI Studio
 
-Commercial-grade AI rap coach & performance lab: upload an instrumental, write lyrics, map breaths, and record takes — with analysis grounded in Web Audio + lyric engines, not invented scores.
+Local-first rap writing, coaching, and recording studio. Free covers the full creative loop; Pro unlocks professional recording and analysis tools — still on your device, with no cloud required.
 
 ## Run locally
 
@@ -11,18 +11,35 @@ npm run dev
 
 Open [http://127.0.0.1:43127](http://127.0.0.1:43127).
 
+- Marketing / pricing: `/`
+- Studio app: `/app`
+- Activate Pro locally: Settings → **Local Pro unlock**, or enter `RG-PRO-LOCAL-UNLOCK` on `/pricing`
+
+## Plans
+
+| | Free | Pro |
+|--|------|-----|
+| Beat upload + BPM, Lyric Studio, basic coaching, record & export WAV/MP3 | ✓ | ✓ |
+| Multitrack, real take comps, vocal FX presets | | ✓ |
+| Flow heatmap / advanced analysis | | ✓ |
+| `.rgs` project backup & restore | | ✓ |
+| Recording crash recovery | | ✓ |
+
 ## What’s real in this build
 
 | Area | Behavior |
 |------|----------|
-| **Beat Analyzer** | MP3/WAV decode, onset-envelope BPM (autocorrelation), waveform + beat grid, manual BPM, half-time feel |
-| **Lyric Studio** | Style packing, breath chips, red coaching flags (what’s wrong), rhyme colors, beat-bucket preview |
-| **Recording** | Mic meter, 4-beat count-in, beat under vocals, take list, manual best-bar picker |
-| **Projects** | localStorage for lyrics/metadata; audio stays in-session |
+| **Beat Analyzer** | MP3/WAV decode, onset BPM, rights confirmation, waveform + beat grid |
+| **Lyric Studio** | Descriptive pocket modes (no artist-branded styles), breath chips, coaching flags, Pro flow heatmap |
+| **Recording** | Mic meter, count-in, takes in IndexedDB, Save as WAV/MP3, Pro multitrack / comps / FX |
+| **Projects** | localStorage metadata; Pro `.rgs` archive with beat + takes |
+| **Legal** | `/terms` `/privacy` `/copyright` `/licenses` `/refunds` `/cookies` |
 
 ## Stack
 
-Next.js 15 · TypeScript · Tailwind CSS 4 · Web Audio API · Zustand · syllable
+Next.js 15.5 · TypeScript · Tailwind CSS 4 · Web Audio API · Zustand · syllable · lamejs (MP3)
+
+See `docs/THIRD_PARTY_LICENSES.md` and `docs/APP_DEEP_DIVE.md`.
 
 ## Windows (WSL)
 

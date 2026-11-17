@@ -257,16 +257,17 @@ export async function playLegendGuide(
   await playMurmurGuide({ bpm, words, groove: true, bars: 1, onEvent });
 }
 
+/** Descriptive cadence labs — no artist names, portraits, or endorsements. */
 export const ARTIST_LABS: ArtistLab[] = [
   {
-    id: "pac",
-    artist: "Tupac-inspired",
+    id: "west-coast",
+    artist: "West Coast Narrative",
     color: "#f0a202",
     soft: "rgba(240,162,2,0.15)",
     eras: [
       {
         id: "pac-street",
-        label: "Street / message",
+        label: "Street message",
         years: "on-beat",
         feel: "Clear, assertive — words ride every kick and clap",
         howToRap: "Stay readable. Hit 1 and 3 harder, but still talk through 2 and 4.",
@@ -274,12 +275,11 @@ export const ARTIST_LABS: ArtistLab[] = [
         lyrical: "Direct statements — message over maze.",
         example: "Wake up early write the pain until the morning feels honest",
         note: "Full-bar conversational — no ghost clap.",
-        // Slightly heavier on kicks, but all four live
         beatWeights: [1.3, 1.0, 1.3, 1.0],
       },
       {
         id: "pac-emotion",
-        label: "Emotional / story",
+        label: "Emotional story",
         years: "behind",
         feel: "Behind the pocket, stretch the landing",
         howToRap: "Lag a 16th. Fill the bar; stretch the last word.",
@@ -292,15 +292,15 @@ export const ARTIST_LABS: ArtistLab[] = [
     ],
   },
   {
-    id: "em",
-    artist: "Eminem-inspired",
+    id: "technical",
+    artist: "Technical Multisyllabic",
     color: "#3dbbff",
     soft: "rgba(61,187,255,0.15)",
     eras: [
       {
         id: "em-technical",
-        label: "Technical dense",
-        years: "MMLP–TES feel",
+        label: "Dense technical",
+        years: "grid-locked",
         feel: "Multisyllabic machine across the whole bar",
         howToRap: "Keep syllables moving on every beat; accent internals.",
         impact: "Overwhelm with craft, not silence.",
@@ -311,9 +311,9 @@ export const ARTIST_LABS: ArtistLab[] = [
       },
       {
         id: "em-raw",
-        label: "Raw / punchy",
-        years: "SSLP feel",
-        feel: "Aggressive clusters with intentional holes — still uses the clap",
+        label: "Aggressive punch",
+        years: "raw",
+        feel: "Aggressive clusters — still uses the clap",
         howToRap: "Punch on kick, answer on clap, never leave the bar one-sided.",
         impact: "Shock + reply.",
         lyrical: "Confrontational punchlines.",
@@ -324,15 +324,15 @@ export const ARTIST_LABS: ArtistLab[] = [
     ],
   },
   {
-    id: "big",
-    artist: "Biggie-inspired",
+    id: "boom-bap",
+    artist: "East Coast Boom Bap",
     color: "#3dd68c",
     soft: "rgba(61,214,140,0.15)",
     eras: [
       {
         id: "big-pocket",
         label: "Deep pocket",
-        years: "RTD feel",
+        years: "laid",
         feel: "Behind the kick, smooth through the clap",
         howToRap: "Lag into every beat — especially the clap.",
         impact: "Confidence without rushing.",
@@ -344,7 +344,7 @@ export const ARTIST_LABS: ArtistLab[] = [
       {
         id: "big-smooth",
         label: "Smooth glide",
-        years: "LAD feel",
+        years: "legato",
         feel: "Long vowels, even glide across the bar",
         howToRap: "Legato through 1–4; stretch the rhyme.",
         impact: "Luxury flow.",
@@ -356,15 +356,15 @@ export const ARTIST_LABS: ArtistLab[] = [
     ],
   },
   {
-    id: "nas",
-    artist: "Nas-inspired",
+    id: "detail",
+    artist: "Cinematic Detail",
     color: "#e6c35c",
     soft: "rgba(230,195,92,0.15)",
     eras: [
       {
         id: "nas-detail",
-        label: "Detail / cinema",
-        years: "Illmatic feel",
+        label: "Detail cinema",
+        years: "crisp",
         feel: "Crisp storytelling on every beat",
         howToRap: "Image each pocket. Clear consonants on kick and clap.",
         impact: "Authority through detail.",
@@ -376,7 +376,7 @@ export const ARTIST_LABS: ArtistLab[] = [
       {
         id: "nas-punch",
         label: "Punchline space",
-        years: "later feel",
+        years: "setup",
         feel: "Set up early, dagger on the last clap",
         howToRap: "Load 1–3, leave the kill word near beat 4.",
         impact: "Veteran timing.",
@@ -388,15 +388,15 @@ export const ARTIST_LABS: ArtistLab[] = [
     ],
   },
   {
-    id: "kdot",
-    artist: "Kendrick-inspired",
+    id: "story",
+    artist: "Storytelling Cadence",
     color: "#ff8a5c",
     soft: "rgba(255,138,92,0.15)",
     eras: [
       {
         id: "kdot-story",
         label: "Narrative scenes",
-        years: "GKMC feel",
+        years: "plot",
         feel: "Talk the scene across the bar, snap the turn",
         howToRap: "Conversational 1–3, land the plot beat on 4.",
         impact: "Story flips > flexes.",
@@ -407,8 +407,8 @@ export const ARTIST_LABS: ArtistLab[] = [
       },
       {
         id: "kdot-dynamic",
-        label: "Dynamic / experimental",
-        years: "TPAB–Morale feel",
+        label: "Dynamic contrast",
+        years: "shift",
         feel: "Soft open, denser mid, strong close — all beats live",
         howToRap: "Pull back early, stack mid-bar, own the ending.",
         impact: "Contrast is the hook.",
@@ -420,15 +420,15 @@ export const ARTIST_LABS: ArtistLab[] = [
     ],
   },
   {
-    id: "jay",
-    artist: "Jay-Z-inspired",
+    id: "cold-talk",
+    artist: "Cold Talk-Rap",
     color: "#c4a5ff",
     soft: "rgba(196,165,255,0.12)",
     eras: [
       {
         id: "jay-cold",
-        label: "Cold talk-rap",
-        years: "RD feel",
+        label: "Even talk grid",
+        years: "calm",
         feel: "Speech locked to the grid — calm on every hit",
         howToRap: "Talk speed, sit on kicks and claps equally.",
         impact: "Menace through calm.",
@@ -440,7 +440,7 @@ export const ARTIST_LABS: ArtistLab[] = [
       {
         id: "jay-punch",
         label: "Setup → punch",
-        years: "Blueprint feel",
+        years: "payoff",
         feel: "Build early, micro-pause, drop on the clap",
         howToRap: "Load the story on 1–3; punch near 4.",
         impact: "Wordplay needs air — not empty bars.",

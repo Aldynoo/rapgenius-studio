@@ -15,7 +15,7 @@
     "cn": "^0.5.0",
     "lamejs": "^1.2.1",
     "lucide-react": "^1.60.0",
-    "next": "15.5.28",
+    "next": "^15.5.29",
     "radix-ui": "^1.8.1",
     "react": "19.1.0",
     "react-dom": "19.1.0",
@@ -32,7 +32,7 @@
     "@types/react": "^19",
     "@types/react-dom": "^19",
     "eslint": "^9",
-    "eslint-config-next": "15.5.28",
+    "eslint-config-next": "^15.5.29",
     "tailwindcss": "^4",
     "typescript": "^5"
   }

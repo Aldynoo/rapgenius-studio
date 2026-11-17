@@ -25,6 +25,7 @@ import {
   type BreathKind,
 } from "@/lib/coach/breath";
 import { Button } from "@/components/ui/button";
+import { FlowHeatmapPanel } from "@/components/studio/flow-heatmap-panel";
 import { cn } from "@/lib/utils";
 import { Wand2 } from "lucide-react";
 
@@ -490,6 +491,8 @@ export function LyricStudioView() {
           )}
         </div>
       </div>
+
+      <FlowHeatmapPanel bars={cleanLines} styleId={styleId} bpm={bpm} />
 
       {/* Issue list */}
       {critique.flat.length > 0 && (

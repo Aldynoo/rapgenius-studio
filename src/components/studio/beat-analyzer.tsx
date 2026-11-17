@@ -23,6 +23,7 @@ export function BeatAnalyzerView() {
   const [progress, setProgress] = useState(0);
   const [bpmEdit, setBpmEdit] = useState("");
   const [halfTime, setHalfTime] = useState(false);
+  const [rightsOk, setRightsOk] = useState(false);
   const audioRef = useRef<HTMLAudioElement | null>(null);
   const rafRef = useRef<number>(0);
 
@@ -33,6 +34,12 @@ export function BeatAnalyzerView() {
   const onFile = useCallback(
     async (file: File | null) => {
       if (!file) return;
+      if (!rightsOk) {
+        setError(
+          "Confirm you own or have permission to use this audio before importing.",
+        );
+        return;
+      }
       setError(null);
       setBusy(true);
       try {
@@ -50,7 +57,7 @@ export function BeatAnalyzerView() {
         setBusy(false);
       }
     },
-    [activeId, createProject, setBeat],
+    [activeId, createProject, setBeat, rightsOk],
   );
 
   useEffect(() => {
@@ -104,46 +111,71 @@ export function BeatAnalyzerView() {
         </p>
       </header>
 
-      <div className="panel flex flex-col gap-4 p-4 sm:flex-row sm:items-center">
-        <label className="flex cursor-pointer items-center gap-3 rounded-lg border border-dashed border-[var(--line)] bg-[var(--bg-elevated)] px-4 py-3 transition hover:border-[var(--amber)]/50">
-          <Upload className="h-5 w-5 text-[var(--amber)]" />
-          <div>
-            <div className="text-sm font-medium">Drop or choose instrumental</div>
-            <div className="text-xs text-[var(--ink-muted)]">MP3, WAV · local only</div>
-          </div>
+      <div className="panel space-y-4 p-4">
+        <label className="flex items-start gap-2 text-sm text-[var(--ink-muted)]">
           <input
-            type="file"
-            accept="audio/mpeg,audio/wav,audio/x-wav,audio/mp3,.mp3,.wav"
-            className="hidden"
-            onChange={(e) => onFile(e.target.files?.[0] || null)}
+            type="checkbox"
+            className="mt-1"
+            checked={rightsOk}
+            onChange={(e) => setRightsOk(e.target.checked)}
           />
+          <span>
+            I confirm that I own or have permission to use this audio for my
+            intended purposes. RapGenius does not grant rights to third-party
+            beats.{" "}
+            <a href="/copyright" className="text-[var(--amber)] underline">
+              Copyright policy
+            </a>
+          </span>
         </label>
-        <Button
-          size="sm"
-          variant="outline"
-          disabled={busy}
-          onClick={async () => {
-            setBusy(true);
-            setError(null);
-            try {
-              const res = await fetch("/demo-beat-90bpm.wav");
-              const blob = await res.blob();
-              const file = new File([blob], "demo-beat-90bpm.wav", {
-                type: "audio/wav",
-              });
-              await onFile(file);
-            } catch {
-              setError("Could not load demo beat");
-              setBusy(false);
-            }
-          }}
-        >
-          Load demo beat (90 BPM)
-        </Button>
-        {busy && (
-          <div className="text-sm text-[var(--amber)]">Analyzing waveform…</div>
-        )}
-        {error && <div className="text-sm text-[var(--red)]">{error}</div>}
+        <div className="flex flex-col gap-4 sm:flex-row sm:items-center">
+          <label
+            className={`flex items-center gap-3 rounded-lg border border-dashed border-[var(--line)] bg-[var(--bg-elevated)] px-4 py-3 transition ${rightsOk ? "cursor-pointer hover:border-[var(--amber)]/50" : "cursor-not-allowed opacity-50"}`}
+          >
+            <Upload className="h-5 w-5 text-[var(--amber)]" />
+            <div>
+              <div className="text-sm font-medium">
+                Drop or choose instrumental
+              </div>
+              <div className="text-xs text-[var(--ink-muted)]">
+                MP3, WAV · local only
+              </div>
+            </div>
+            <input
+              type="file"
+              accept="audio/mpeg,audio/wav,audio/x-wav,audio/mp3,.mp3,.wav"
+              className="hidden"
+              disabled={!rightsOk || busy}
+              onChange={(e) => onFile(e.target.files?.[0] || null)}
+            />
+          </label>
+          <Button
+            size="sm"
+            variant="outline"
+            disabled={busy || !rightsOk}
+            onClick={async () => {
+              setBusy(true);
+              setError(null);
+              try {
+                const res = await fetch("/demo-beat-90bpm.wav");
+                const blob = await res.blob();
+                const file = new File([blob], "demo-beat-90bpm.wav", {
+                  type: "audio/wav",
+                });
+                await onFile(file);
+              } catch {
+                setError("Could not load demo beat");
+                setBusy(false);
+              }
+            }}
+          >
+            Load demo beat (90 BPM)
+          </Button>
+          {busy && (
+            <div className="text-sm text-[var(--amber)]">Analyzing waveform…</div>
+          )}
+          {error && <div className="text-sm text-[var(--red)]">{error}</div>}
+        </div>
       </div>
 
       {analysis && objectUrl && (

@@ -2,14 +2,24 @@
 
 Local-first rap writing, coaching, and recording studio. Free covers the full creative loop; Pro unlocks professional recording and analysis tools — still on your device, with no cloud required.
 
-## Run locally
+## Clone & work on your machine (no Cloud Agent / Premium required)
 
 ```bash
+git clone https://github.com/Aldynoo/rapgenius-studio.git
+cd rapgenius-studio
 npm install
 npm run dev
 ```
 
-Open [http://127.0.0.1:43127](http://127.0.0.1:43127).
+Open the folder in **Cursor Desktop** (or any editor) as a normal local project. Commit and push with Git to GitHub as usual — that does not need Cursor Premium.
+
+```bash
+git add -A
+git commit -m "Your message"
+git push origin main
+```
+
+Dev server: [http://127.0.0.1:43127](http://127.0.0.1:43127).
 
 - Marketing / pricing: `/`
 - Studio app: `/app`

@@ -9,6 +9,7 @@ import {
 } from "@/lib/billing/plans";
 import { useEntitlements } from "@/lib/billing/entitlements";
 import { useState } from "react";
+import Link from "next/link";
 import { X } from "lucide-react";
 
 export function UpgradeModal({
@@ -96,7 +97,7 @@ export function UpgradeModal({
               Local unlock
             </Button>
             <Button variant="ghost" asChild>
-              <a href="/pricing">View pricing</a>
+              <Link href="/pricing">View pricing</Link>
             </Button>
           </div>
         </div>

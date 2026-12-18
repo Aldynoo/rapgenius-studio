@@ -1,4 +1,5 @@
 import { LegalShell } from "@/components/marketing/legal-shell";
+import Link from "next/link";
 
 export default function PrivacyPage() {
   return (
@@ -38,7 +39,7 @@ export default function PrivacyPage() {
       </p>
       <h2 className="panel-title text-lg text-[var(--ink)]">Cookies</h2>
       <p>
-        See <a className="text-[var(--amber)]" href="/cookies">/cookies</a>. We
+        See <Link className="text-[var(--amber)]" href="/cookies">/cookies</Link>. We
         aim to avoid non-essential tracking.
       </p>
     </LegalShell>

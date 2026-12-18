@@ -1,23 +1,28 @@
 import type { Metadata, Viewport } from "next";
-import { JetBrains_Mono, Syne, DM_Sans } from "next/font/google";
+import localFont from "next/font/local";
 import "./globals.css";
 
-const display = Syne({
+// Self-hosted so the build does not depend on Google's extensionless /l/font URLs,
+// which Turbopack on Next 15 cannot resolve.
+const display = localFont({
+  src: "../fonts/syne-latin.woff2",
   variable: "--font-display",
-  subsets: ["latin"],
-  weight: ["600", "700", "800"],
+  weight: "600 800",
+  display: "swap",
 });
 
-const body = DM_Sans({
+const body = localFont({
+  src: "../fonts/dm-sans-latin.woff2",
   variable: "--font-body",
-  subsets: ["latin"],
-  weight: ["400", "500", "600", "700"],
+  weight: "400 700",
+  display: "swap",
 });
 
-const mono = JetBrains_Mono({
+const mono = localFont({
+  src: "../fonts/jetbrains-mono-latin.woff2",
   variable: "--font-mono",
-  subsets: ["latin"],
-  weight: ["400", "500", "600", "700"],
+  weight: "400 700",
+  display: "swap",
 });
 
 export const metadata: Metadata = {

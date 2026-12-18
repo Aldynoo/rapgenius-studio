@@ -1,4 +1,5 @@
 import { LegalShell } from "@/components/marketing/legal-shell";
+import Link from "next/link";
 
 export default function TermsPage() {
   return (
@@ -40,7 +41,7 @@ export default function TermsPage() {
       </p>
       <h2 className="panel-title text-lg text-[var(--ink)]">Refunds</h2>
       <p>
-        See <a className="text-[var(--amber)]" href="/refunds">/refunds</a>.
+        See <Link className="text-[var(--amber)]" href="/refunds">/refunds</Link>.
       </p>
     </LegalShell>
   );

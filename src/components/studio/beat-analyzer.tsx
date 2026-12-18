@@ -5,6 +5,8 @@ import { analyzeBeatBuffer, decodeAudioFile } from "@/lib/audio/bpm";
 import { useStudio } from "@/lib/project-store";
 import { WaveformCanvas } from "@/components/studio/waveform";
 import { Button } from "@/components/ui/button";
+import { withBase } from "@/lib/base-path";
+import Link from "next/link";
 import { Input } from "@/components/ui/input";
 import { Pause, Play, Upload } from "lucide-react";
 
@@ -123,9 +125,9 @@ export function BeatAnalyzerView() {
             I confirm that I own or have permission to use this audio for my
             intended purposes. RapGenius does not grant rights to third-party
             beats.{" "}
-            <a href="/copyright" className="text-[var(--amber)] underline">
+            <Link href="/copyright" className="text-[var(--amber)] underline">
               Copyright policy
-            </a>
+            </Link>
           </span>
         </label>
         <div className="flex flex-col gap-4 sm:flex-row sm:items-center">
@@ -157,7 +159,7 @@ export function BeatAnalyzerView() {
               setBusy(true);
               setError(null);
               try {
-                const res = await fetch("/demo-beat-90bpm.wav");
+                const res = await fetch(withBase("/demo-beat-90bpm.wav"));
                 const blob = await res.blob();
                 const file = new File([blob], "demo-beat-90bpm.wav", {
                   type: "audio/wav",

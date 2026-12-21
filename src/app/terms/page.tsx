@@ -10,10 +10,8 @@ export default function TermsPage() {
       </p>
       <h2 className="panel-title text-lg text-[var(--ink)]">The service</h2>
       <p>
-        RapGenius provides browser-based tools for lyric structuring, beat
-        analysis, coaching flags, and recording. Features labeled Free or Pro
-        are described on the pricing page. Pro is activated by a local license
-        key in the current build; music stays on your device.
+        RapGenius provides tools for lyric structuring, beat analysis, and
+        coaching flags. Music stays on your device.
       </p>
       <h2 className="panel-title text-lg text-[var(--ink)]">Your content & rights</h2>
       <ul className="list-disc space-y-1 pl-5">

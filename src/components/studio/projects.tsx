@@ -4,7 +4,6 @@ import { getTakeBlob, useActiveProject, useStudio } from "@/lib/project-store";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { useState } from "react";
-import { ProGate } from "@/components/studio/upgrade-modal";
 import {
   base64ToUint8,
   exportProjectArchive,
@@ -171,16 +170,7 @@ export function ProjectsView() {
         </Button>
       </div>
 
-      <ProGate
-        feature="projectBackup"
-        fallback={
-          <div className="panel p-4 text-sm text-[var(--ink-muted)]">
-            <span className="text-[var(--amber)]">Pro</span> · Export / restore
-            complete projects as .rgs (includes beat + takes).
-          </div>
-        }
-      >
-        <div className="panel flex flex-wrap items-center gap-2 p-4">
+      <div className="panel flex flex-wrap items-center gap-2 p-4">
           <Button
             variant="outline"
             disabled={busy || !active}
@@ -201,8 +191,7 @@ export function ProjectsView() {
           {note && (
             <span className="text-xs text-[var(--amber)]">{note}</span>
           )}
-        </div>
-      </ProGate>
+      </div>
 
       <ul className="space-y-2">
         {projects.length === 0 && (

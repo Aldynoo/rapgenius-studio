@@ -15,7 +15,6 @@ export function LegalShell({
             RapGenius Studio
           </Link>
           <nav className="flex flex-wrap gap-3 text-xs text-[var(--ink-muted)]">
-            <Link href="/pricing">Pricing</Link>
             <Link href="/app">Open studio</Link>
             <Link href="/terms">Terms</Link>
             <Link href="/privacy">Privacy</Link>
@@ -28,7 +27,7 @@ export function LegalShell({
           {children}
         </div>
         <p className="mt-10 text-xs text-[var(--ink-muted)]">
-          Not legal advice. Have counsel review before accepting paid customers.
+          Not legal advice.
         </p>
       </main>
     </div>

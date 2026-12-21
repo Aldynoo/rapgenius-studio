@@ -9,8 +9,7 @@ export default function CookiesPage() {
       </p>
       <ul className="list-disc space-y-1 pl-5">
         <li>
-          <strong>localStorage:</strong> projects, UI section, Pro entitlement
-          state.
+          <strong>localStorage:</strong> projects and UI section.
         </li>
         <li>
           <strong>IndexedDB:</strong> vocal take blobs and optional recovery

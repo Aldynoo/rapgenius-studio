@@ -13,10 +13,7 @@ import {
 export type StudioSection =
   | "dashboard"
   | "projects"
-  | "beat"
   | "lyrics"
-  | "record"
-  | "history"
   | "settings";
 
 export type BeatAnalysis = {

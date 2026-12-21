@@ -2,12 +2,14 @@
   "name": "rapgenius-studio",
   "version": "0.1.0",
   "private": true,
+  "main": "electron/main.js",
   "scripts": {
     "predev": "node scripts/ensure-deps.js",
     "dev": "next dev --turbopack --hostname 127.0.0.1 --port 43127",
     "build": "next build",
     "start": "next start --hostname 127.0.0.1 --port 43127",
-    "lint": "eslint"
+    "lint": "eslint",
+    "app": "electron ."
   },
   "dependencies": {
     "class-variance-authority": "^0.7.1",
@@ -31,9 +33,27 @@
     "@types/node": "^20",
     "@types/react": "^19",
     "@types/react-dom": "^19",
+    "electron": "^45.8.2",
+    "electron-builder": "^26.18.0",
     "eslint": "^9",
     "eslint-config-next": "^15.5.29",
     "tailwindcss": "^4",
     "typescript": "^5"
+  },
+  "build": {
+    "appId": "studio.rapgenius.app",
+    "productName": "RapGenius Studio",
+    "directories": {
+      "output": "release"
+    },
+    "files": [
+      "electron/**/*",
+      "out/**/*",
+      "package.json"
+    ],
+    "win": {
+      "target": "portable",
+      "signAndEditExecutable": false
+    }
   }
 }

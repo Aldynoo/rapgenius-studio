@@ -28,6 +28,7 @@ import { Button } from "@/components/ui/button";
 import { FlowHeatmapPanel } from "@/components/studio/flow-heatmap-panel";
 import { cn } from "@/lib/utils";
 import { Wand2 } from "lucide-react";
+import { BeatLoader } from "@/components/studio/beat-loader";
 
 function breathChip(kind: BreathKind) {
   switch (kind) {
@@ -169,6 +170,8 @@ export function LyricStudioView() {
         </Button>
       </header>
 
+      <BeatLoader />
+
       {/* Style picker */}
       <div className="panel space-y-3 p-4">
         <div className="text-[10px] font-semibold uppercase tracking-wider text-[var(--ink-muted)]">
@@ -221,7 +224,7 @@ export function LyricStudioView() {
           sub={
             beatAnalysis
               ? `${beatAnalysis.fileName} · ${bpm} BPM · ${beatAnalysis.durationSec.toFixed(0)}s`
-              : "Upload a beat to lock capacity"
+              : "Drop a beat above to lock capacity"
           }
           tone="cyan"
         />
@@ -232,7 +235,7 @@ export function LyricStudioView() {
           }
           sub={
             room == null
-              ? "Load instrumental in Beat Analyzer"
+              ? "Drop an instrumental above"
               : room >= 0
                 ? "Lyrics fit the instrumental length"
                 : "Trim bars or use a longer beat"

@@ -3,24 +3,18 @@
 import { useStudio } from "@/lib/project-store";
 import { cn } from "@/lib/utils";
 import { MOBILE_PRIMARY, NAV_ITEMS } from "@/components/studio/nav-items";
-import { MoreHorizontal } from "lucide-react";
 
-export function MobileBottomNav({
-  onOpenMore,
-}: {
-  onOpenMore: () => void;
-}) {
+export function MobileBottomNav() {
   const section = useStudio((s) => s.section);
   const setSection = useStudio((s) => s.setSection);
   const primary = NAV_ITEMS.filter((n) => MOBILE_PRIMARY.includes(n.id));
-  const inPrimary = MOBILE_PRIMARY.includes(section);
 
   return (
     <nav
       className="fixed inset-x-0 bottom-0 z-50 border-t border-[var(--line)] bg-[var(--bg-panel)]/95 backdrop-blur-md md:hidden"
       style={{ paddingBottom: "max(0.35rem, env(safe-area-inset-bottom))" }}
     >
-      <div className="mx-auto grid max-w-lg grid-cols-6 gap-0 px-1 pt-1">
+      <div className="mx-auto grid max-w-lg grid-cols-3 gap-0 px-1 pt-1">
         {primary.map((item) => {
           const Icon = item.icon;
           const active = section === item.id;
@@ -46,24 +40,6 @@ export function MobileBottomNav({
             </button>
           );
         })}
-        <button
-          type="button"
-          onClick={onOpenMore}
-          className={cn(
-            "flex flex-col items-center gap-0.5 rounded-lg px-1 py-1.5 text-[10px] font-medium",
-            !inPrimary ? "text-[var(--amber)]" : "text-[var(--ink-muted)]",
-          )}
-        >
-          <span
-            className={cn(
-              "flex h-8 w-8 items-center justify-center rounded-full",
-              !inPrimary && "bg-[var(--amber-soft)]",
-            )}
-          >
-            <MoreHorizontal className="h-4 w-4" />
-          </span>
-          More
-        </button>
       </div>
     </nav>
   );

@@ -14,15 +14,15 @@ export default function PrivacyPage() {
       <ul className="list-disc space-y-1 pl-5">
         <li>
           <strong>On your device:</strong> projects, lyrics, style settings,
-          entitlement/license state, recorded takes, optional project backups.
+          recorded takes, optional project backups.
         </li>
         <li>
           <strong>Not uploaded by default:</strong> we do not receive your beats,
           lyrics, or recordings for analysis or AI training.
         </li>
         <li>
-          <strong>If you contact support or buy a license later:</strong> email
-          and purchase metadata needed to fulfill that request.
+          <strong>If you contact support:</strong> email needed to answer that
+          request.
         </li>
       </ul>
       <h2 className="panel-title text-lg text-[var(--ink)]">Legal bases (EU/GDPR)</h2>

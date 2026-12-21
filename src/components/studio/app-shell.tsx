@@ -1,14 +1,12 @@
 "use client";
 
 import { StudioSidebar } from "@/components/studio/sidebar";
-import { MobileBottomNav, MobileMoreSheet } from "@/components/studio/mobile-nav";
+import { MobileBottomNav } from "@/components/studio/mobile-nav";
 import { DashboardView } from "@/components/studio/dashboard";
 import { ProjectsView } from "@/components/studio/projects";
-import { BeatAnalyzerView } from "@/components/studio/beat-analyzer";
 import { LyricStudioView } from "@/components/studio/lyric-studio";
-import { RecordingStudioView } from "@/components/studio/recording-studio";
-import { PerformanceHistoryView } from "@/components/studio/history";
 import { SettingsView } from "@/components/studio/settings";
+import { StudioSaveBar } from "@/components/studio/studio-save";
 import {
   useActiveProject,
   useStudio,
@@ -23,6 +21,9 @@ const REMAP: Record<string, StudioSection> = {
   flow: "lyrics",
   practice: "lyrics",
   legendary: "lyrics",
+  beat: "lyrics",
+  record: "lyrics",
+  history: "lyrics",
 };
 
 export function StudioAppShell() {
@@ -35,7 +36,6 @@ export function StudioAppShell() {
   }, [remapped, setSection]);
   const project = useActiveProject();
   const [drawer, setDrawer] = useState(false);
-  const [more, setMore] = useState(false);
 
   return (
     <div className="flex h-[100dvh] max-h-[100dvh] overflow-hidden bg-[var(--bg-deep)]">
@@ -88,22 +88,19 @@ export function StudioAppShell() {
             )}
           </div>
         </header>
+        <StudioSaveBar />
 
         <main className="studio-scroll flex-1 overflow-y-auto overflow-x-hidden px-3 py-3 pb-[calc(4.75rem+env(safe-area-inset-bottom))] sm:px-4 sm:py-4 md:p-6 md:pb-6">
           <div className="mx-auto w-full max-w-6xl">
             {section === "dashboard" && <DashboardView />}
             {section === "projects" && <ProjectsView />}
-            {section === "beat" && <BeatAnalyzerView />}
             {section === "lyrics" && <LyricStudioView />}
-            {section === "record" && <RecordingStudioView />}
-            {section === "history" && <PerformanceHistoryView />}
             {section === "settings" && <SettingsView />}
           </div>
         </main>
       </div>
 
-      <MobileBottomNav onOpenMore={() => setMore(true)} />
-      <MobileMoreSheet open={more} onClose={() => setMore(false)} />
+      <MobileBottomNav />
     </div>
   );
 }
@@ -112,10 +109,7 @@ function sectionLabel(s: string) {
   const map: Record<string, string> = {
     dashboard: "Dashboard",
     projects: "My Projects",
-    beat: "Beat Analyzer",
     lyrics: "Lyric Studio",
-    record: "Recording Studio",
-    history: "Performance History",
     settings: "Settings",
   };
   return map[s] || s;

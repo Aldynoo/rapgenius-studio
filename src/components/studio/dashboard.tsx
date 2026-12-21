@@ -2,14 +2,14 @@
 
 import { useActiveProject, useStudio } from "@/lib/project-store";
 import { Button } from "@/components/ui/button";
-import { Disc3, Mic2, Sparkles, ArrowRight } from "lucide-react";
+import { Disc3, Sparkles, ArrowRight } from "lucide-react";
 
 const STEPS = [
   {
     n: "01",
-    title: "Upload a beat",
-    body: "MP3/WAV → real BPM, waveform, and beat grid via Web Audio.",
-    section: "beat" as const,
+    title: "Drop a beat",
+    body: "Drop an MP3 or WAV in Lyric Studio. BPM and the beat grid come from the audio.",
+    section: "lyrics" as const,
     icon: Disc3,
   },
   {
@@ -18,13 +18,6 @@ const STEPS = [
     body: "Pack by style/era, red coaching flags, breath marks on the bars.",
     section: "lyrics" as const,
     icon: Sparkles,
-  },
-  {
-    n: "03",
-    title: "Record takes",
-    body: "Mic input, count-in, beat under vocals, take list for later comps.",
-    section: "record" as const,
-    icon: Mic2,
   },
 ];
 
@@ -54,8 +47,8 @@ export function DashboardView() {
             Your personal rap coach &amp; performance lab
           </h1>
           <p className="mt-3 max-w-xl text-sm leading-relaxed text-[var(--ink-muted)]">
-            Upload an instrumental, write bars, map breaths, record takes —
-            grounded in real audio and lyric analysis, not fake AI scores.
+            Drop an instrumental and write bars — grounded in real audio and
+            lyric analysis, not fake AI scores.
           </p>
           <div className="mt-5 flex flex-col gap-2 sm:mt-6 sm:flex-row sm:flex-wrap">
             <Button
@@ -64,7 +57,7 @@ export function DashboardView() {
                   const id = createProject("Session 1");
                   setActiveProject(id);
                 }
-                setSection("beat");
+                setSection("lyrics");
               }}
               className="w-full bg-[var(--amber)] text-[var(--primary-foreground)] hover:bg-[var(--amber-dim)] sm:w-auto"
             >

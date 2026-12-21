@@ -44,6 +44,17 @@ export async function loadTakeBlob(id: string): Promise<Blob | null> {
   return row?.blob ?? null;
 }
 
+export async function clearAllTakeBlobs(): Promise<void> {
+  const db = await openDb();
+  await new Promise<void>((resolve, reject) => {
+    const tx = db.transaction(STORE, "readwrite");
+    tx.objectStore(STORE).clear();
+    tx.oncomplete = () => resolve();
+    tx.onerror = () => reject(tx.error);
+  });
+  db.close();
+}
+
 export async function deleteTakeBlob(id: string): Promise<void> {
   const db = await openDb();
   await new Promise<void>((resolve, reject) => {

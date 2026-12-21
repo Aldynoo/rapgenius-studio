@@ -1,7 +1,6 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { ProGate } from "@/components/studio/upgrade-modal";
 import {
   analyzeAdvancedFlow,
   buildFlowHeatmap,
@@ -36,20 +35,6 @@ export function FlowHeatmapPanel({
   );
 
   return (
-    <ProGate
-      feature="advancedFlow"
-      fallback={
-        <div className="panel p-4 text-sm text-[var(--ink-muted)]">
-          <div className="panel-title text-base text-[var(--ink)]">
-            Flow heatmap · Pro
-          </div>
-          <p className="mt-1">
-            Per-beat density, kick/clap balance, and internal rhyme stats —
-            musical observations, not talent scores.
-          </p>
-        </div>
-      }
-    >
       <div className="panel space-y-3 p-4">
         <div className="flex flex-wrap items-end justify-between gap-2">
           <div>
@@ -119,6 +104,5 @@ export function FlowHeatmapPanel({
           </div>
         </div>
       </div>
-    </ProGate>
   );
 }
